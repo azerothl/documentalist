@@ -1,5 +1,6 @@
 import { secureRoute } from "@/lib/api";
 import { NextResponse } from "next/server";
+import { fetchGithubImportProfile } from "@/lib/github";
 import { listIntegrations, importGithubRepo } from "@/lib/store";
 import type { MarkdownFormat } from "@/lib/types";
 
@@ -19,6 +20,7 @@ async function handlePOST(request: Request) {
       autoSync?: boolean;
       syncIntervalMinutes?: number;
       spaceId?: string;
+      previewProfile?: boolean;
     };
     if (!body.repository?.trim()) {
       return NextResponse.json(
@@ -32,6 +34,15 @@ async function handlePOST(request: Request) {
       const integrations = await listIntegrations();
       const gh = integrations.find((i) => i.provider === "github" && i.enabled);
       token = gh?.config.token || null;
+    }
+
+    if (body.previewProfile === true) {
+      const profile = await fetchGithubImportProfile({
+        repository: body.repository.trim(),
+        branch: body.branch,
+        token,
+      });
+      return NextResponse.json({ profile });
     }
 
     const result = await importGithubRepo({

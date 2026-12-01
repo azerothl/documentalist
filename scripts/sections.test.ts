@@ -12,6 +12,28 @@ import {
   sectionDocuments,
 } from "../src/lib/sections";
 import { docSection, type DocumentRecord } from "../src/lib/types";
+import { parseGithubImportProfile } from "../src/lib/github-import-profile";
+
+test("le profil GitHub configure les onglets et écarte les champs privés ou hors profil", () => {
+  const parsed = parseGithubImportProfile(JSON.stringify({
+    repository: "another/repo",
+    branch: "another-branch",
+    token: "ignored",
+    path: "docs/",
+    learnPath: "docs/learn",
+    blogPath: "docs/blog",
+    format: "gfm",
+    locale: "en",
+  }));
+  assert.deepEqual(parsed, {
+    path: "docs", learnPath: "docs/learn", blogPath: "docs/blog",
+    format: "gfm", locale: "en",
+  });
+  assert.throws(() => parseGithubImportProfile('{"path":"docs","learnPath":"/docs/"}'), /distincts/);
+  assert.throws(() => parseGithubImportProfile('{"path":"docs/../other"}'), /relatifs/);
+  assert.throws(() => parseGithubImportProfile('{"path":"docs","format":"unknown"}'), /invalides/);
+  assert.throws(() => parseGithubImportProfile('{invalid'), /JSON valide/);
+});
 
 function doc(partial: Partial<DocumentRecord>): DocumentRecord {
   return {
@@ -220,6 +242,40 @@ test("import par onglet, synchronisation et déplacement", async (t) => {
         assert.ok(!docs.some((d) => d.sourcePath === "blog/2025/01/10/v1.md"));
       },
     );
+
+    await t.test("élargir et répartir les racines conserve les identifiants", async () => {
+      const repo = { owner: "acme", repo: "migration", branch: "main", files: [] };
+      const api = { path: "docs/api.md", content: "# API\n\nRéférence." };
+      const guide = { path: "docs/learn/start.md", content: "# Premier import\n\nLe guide." };
+      const post = { path: "docs/blog/2026-12-01-note.md", content: "# Notes\n\nUne nouvelle version." };
+      const first = await store.importRepositoryFiles({
+        provider: "github", path: "docs",
+        parts: [{ section: "reference", root: "docs", files: [api, guide, post] }],
+      }, repo);
+      const migrationSpaceId = first.space.id;
+      const originals = (await store.listDocuments(migrationSpaceId)).filter((d) => d.kind === "page");
+      const next = await store.importRepositoryFiles({
+        provider: "github", path: "docs", spaceId: migrationSpaceId,
+        parts: [
+          { section: "reference", root: "docs", files: [api] },
+          { section: "learn", root: "docs/learn", files: [guide] },
+          { section: "blog", root: "docs/blog", files: [post] },
+        ],
+      }, repo);
+      assert.equal(next.imported, 0);
+      assert.equal(next.updated, 3);
+      assert.equal(next.removed, 0);
+      const updated = (await store.listDocuments(migrationSpaceId)).filter((d) => d.kind === "page");
+      assert.deepEqual(updated.map((d) => d.id).sort(), originals.map((d) => d.id).sort());
+      assert.equal(updated.find((d) => d.sourcePath === guide.path)?.section, "learn");
+      assert.equal(updated.find((d) => d.sourcePath === post.path)?.section, "blog");
+      const partial = await store.importRepositoryFiles({
+        provider: "github", path: "docs", spaceId: migrationSpaceId,
+        parts: [{ section: "reference", root: "docs", complete: false, files: [] }],
+      }, repo);
+      assert.equal(partial.removed, 0);
+      assert.ok((await store.listDocuments(migrationSpaceId)).some((d) => d.sourcePath === api.path));
+    });
 
     await t.test("création et déplacement suivent l’onglet", async () => {
       const docs = await store.listDocuments(spaceId);

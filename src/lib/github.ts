@@ -2,6 +2,7 @@ import { unzipSync } from "fflate";
 import { Agent, fetch as undiciFetch } from "undici";
 import { lookup } from "node:dns/promises";
 import { naturalCompare } from "./import-order";
+import { parseGithubImportProfile } from "./github-import-profile";
 import { publicAddress, validateOutboundUrl } from "./outbound";
 
 export type GithubFile = {
@@ -129,6 +130,39 @@ function authHeaders(token?: string | null): Record<string, string> {
 
 async function ghApi(url: string, token?: string | null): Promise<Response> {
   return ghAgentFetch(url, { headers: authHeaders(token), redirect: "error" });
+}
+
+export async function fetchGithubImportProfile(options: {
+  repository: string;
+  branch?: string;
+  token?: string | null;
+}) {
+  const { owner, repo } = parseRepo(options.repository);
+  const branch = options.branch?.trim() || "main";
+  const url = new URL(
+    `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/.documentalist/import.json`,
+  );
+  url.searchParams.set("ref", branch);
+  const response = await ghAgentFetch(url.toString(), {
+    headers: authHeaders(options.token),
+    redirect: "error",
+    maxBytes: 65_536,
+  });
+  if (response.status === 404) {
+    throw new Error("Profil .documentalist/import.json absent ou inaccessible sur cette branche. Vous pouvez saisir les dossiers manuellement.");
+  }
+  if (!response.ok) {
+    throw new Error(`Lecture du profil GitHub impossible (${response.status}).`);
+  }
+  const file = (await response.json()) as {
+    type?: string;
+    encoding?: string;
+    content?: string;
+  };
+  if (file.type !== "file" || file.encoding !== "base64" || typeof file.content !== "string") {
+    throw new Error("GitHub n’a pas renvoyé un fichier de profil valide.");
+  }
+  return parseGithubImportProfile(Buffer.from(file.content, "base64").toString("utf8"));
 }
 
 export async function listMarkdownFiles(options: {

@@ -1,9 +1,10 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Dialog } from "@/components/Dialog";
 import { InfoTip } from "@/components/InfoTip";
-import type { MarkdownFormat, Space } from "@/lib/types";
+import type { MarkdownFormat, Space, SpaceImportSource } from "@/lib/types";
+import type { GithubImportProfile } from "@/lib/github-import-profile";
 
 type Props = {
   open: boolean;
@@ -14,6 +15,7 @@ type Props = {
   targetSpaceName?: string | null;
   /** Default the “update current space” checkbox */
   preferCurrentSpace?: boolean;
+  currentSource?: SpaceImportSource | null;
 };
 
 const FORMATS: { id: MarkdownFormat; label: string }[] = [
@@ -61,6 +63,7 @@ export function GitHubImportModal({
   targetSpaceId,
   targetSpaceName,
   preferCurrentSpace = false,
+  currentSource,
 }: Props) {
   const ids = useId();
   const [repository, setRepository] = useState("");
@@ -78,6 +81,9 @@ export function GitHubImportModal({
   );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [profileBusy, setProfileBusy] = useState(false);
+  const [profileMessage, setProfileMessage] = useState("");
+  const pendingProfile = useRef<AbortController | null>(null);
 
   // Each opening resets the per-import options; the repository fields are
   // kept. Adjusted during render rather than in an effect (react.dev:
@@ -90,16 +96,77 @@ export function GitHubImportModal({
     setLastOpenKey(openKey);
     if (open) {
       setIntoCurrent(Boolean(preferCurrentSpace && targetSpaceId));
-      setAutoSync(true);
-      setSyncIntervalMinutes(60);
+      const source = preferCurrentSpace && currentSource?.provider === "github"
+        ? currentSource
+        : null;
+      if (source) {
+        setRepository(source.repository);
+        setBranch(source.branch);
+        setPath(source.path);
+        setLearnPath(source.learnPath ?? "");
+        setBlogPath(source.blogPath ?? "");
+        setFormat(source.format);
+        setLocale(source.locale);
+        setToken("");
+      }
+      setAutoSync(source?.autoSync ?? true);
+      setSyncIntervalMinutes(source?.syncIntervalMinutes ?? 60);
       setError("");
+      setProfileMessage("");
     }
   }
 
   if (!open) return null;
 
+  function close() {
+    pendingProfile.current?.abort();
+    onClose();
+  }
+
+  async function loadProfile() {
+    const request = new AbortController();
+    pendingProfile.current = request;
+    setProfileBusy(true);
+    setError("");
+    setProfileMessage("");
+    try {
+      const response = await fetch("/api/github/import", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: request.signal,
+        body: JSON.stringify({
+          repository,
+          branch,
+          token: token || undefined,
+          previewProfile: true,
+          spaceId: intoCurrent && targetSpaceId ? targetSpaceId : undefined,
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Lecture du profil impossible.");
+      if (request.signal.aborted) return;
+      const profile = data.profile as GithubImportProfile;
+      setPath(profile.path);
+      setLearnPath(profile.learnPath ?? "");
+      setBlogPath(profile.blogPath ?? "");
+      if (profile.format) setFormat(profile.format);
+      if (profile.locale) setLocale(profile.locale);
+      setProfileMessage("Profil chargé. Vérifiez les dossiers avant d’importer.");
+    } catch (error) {
+      if (!request.signal.aborted) {
+        setError(error instanceof Error ? error.message : "Lecture du profil impossible.");
+      }
+    } finally {
+      if (pendingProfile.current === request) {
+        pendingProfile.current = null;
+        setProfileBusy(false);
+      }
+    }
+  }
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (profileBusy) return;
     setBusy(true);
     setError("");
     try {
@@ -150,7 +217,7 @@ export function GitHubImportModal({
   }
 
   return (
-    <Dialog open={open} onClose={onClose} title="Importer depuis GitHub">
+    <Dialog open={open} onClose={close} title="Importer depuis GitHub">
       <form onSubmit={(e) => void submit(e)} className="w-full">
         <p className="-mt-2 text-sm text-[var(--ink-muted)]">
           Importe les fichiers Markdown/MDX de chaque dossier (récursif). La
@@ -166,7 +233,11 @@ export function GitHubImportModal({
               id={`${ids}-repo`}
               required
               value={repository}
-              onChange={(e) => setRepository(e.target.value)}
+              disabled={profileBusy}
+              onChange={(e) => {
+                setRepository(e.target.value);
+                setProfileMessage("");
+              }}
               placeholder="owner/repo"
               className="field-input"
             />
@@ -175,13 +246,28 @@ export function GitHubImportModal({
             <input
               id={`${ids}-branch`}
               value={branch}
-              onChange={(e) => setBranch(e.target.value)}
+              disabled={profileBusy}
+              onChange={(e) => {
+                setBranch(e.target.value);
+                setProfileMessage("");
+              }}
               className="field-input"
             />
           </Field>
 
           <fieldset className="field-group grid gap-4">
             <legend>Dossiers et onglets du portail</legend>
+            <div className="space-y-1">
+              <button
+                type="button"
+                disabled={!repository.trim() || busy || profileBusy}
+                className="rounded-md border border-[var(--line)] px-2.5 py-1 text-xs disabled:opacity-50"
+                onClick={() => void loadProfile()}
+              >
+                {profileBusy ? "Lecture du profil…" : "Charger le profil du dépôt"}
+              </button>
+              {profileMessage ? <p className="field-hint" role="status">{profileMessage}</p> : null}
+            </div>
             <Field
               id={`${ids}-docs`}
               label="Dossier docs"
@@ -298,6 +384,7 @@ export function GitHubImportModal({
                 id={`${ids}-token`}
                 type="password"
                 value={token}
+                disabled={profileBusy}
                 onChange={(e) => setToken(e.target.value)}
                 placeholder="ghp_…"
                 autoComplete="off"
@@ -359,10 +446,10 @@ export function GitHubImportModal({
           </p>
         ) : null}
         <div className="mt-6 flex justify-end gap-2">
-          <button type="button" className="secondary-button" onClick={onClose}>
+          <button type="button" className="secondary-button" onClick={close}>
             Annuler
           </button>
-          <button type="submit" disabled={busy} className="primary-button">
+          <button type="submit" disabled={busy || profileBusy} className="primary-button">
             {busy ? "Import…" : "Importer le dépôt"}
           </button>
         </div>

@@ -1212,6 +1212,7 @@ export type ImportPart = {
   section: DocSection;
   root: string;
   files: { path: string; content: string }[];
+  complete?: boolean;
 };
 
 export async function importGithubRepo(input: {
@@ -1266,6 +1267,7 @@ export async function importGithubRepo(input: {
   const parts: ImportPart[] = fetched.map((f) => ({
     section: f.section,
     root: f.root,
+    complete: !f.result.truncated && f.result.failed.length === 0,
     files: f.result.files.filter((file) =>
       ownsFile(file.path, f.root, allRoots),
     ),
@@ -1283,11 +1285,19 @@ export async function importGithubRepo(input: {
     },
     github,
   );
+  const truncated = fetched.some((f) => f.result.truncated);
+  const failed = [...new Set(fetched.flatMap((f) => f.result.failed))];
+  const detected = new Set([
+    ...parts.flatMap((p) => p.files.map((file) => file.path)),
+    ...failed,
+  ]);
   return {
     ...result,
-    matched: fetched.reduce((n, f) => n + f.result.matched, 0),
-    truncated: fetched.some((f) => f.result.truncated),
-    failed: fetched.flatMap((f) => f.result.failed),
+    matched: truncated
+      ? fetched.reduce((n, f) => n + f.result.matched, 0)
+      : detected.size,
+    truncated,
+    failed,
   };
 }
 
@@ -1327,6 +1337,9 @@ export async function importRepositoryFiles(
     const parts: ImportPart[] = input.parts ?? [
       { section: "reference", root: referenceRoot, files: github.files },
     ];
+    const incomingPaths = new Set(
+      parts.flatMap((part) => part.files.map((file) => file.path)),
+    );
     const repository =
       input.repository?.trim() || `${github.owner}/${github.repo}`;
     const provider = (
@@ -1401,7 +1414,6 @@ export async function importRepositoryFiles(
       const section = part.section;
       // Release notes are a flat, dated list: no folder hierarchy.
       const flat = section === "blog";
-      const seenPaths = new Set<string>();
       const orderByPath = new Map<string, ImportOrderEntry>();
       const frontmatterByPath = new Map<string, Record<string, string>>();
       const parsedFiles: {
@@ -1505,7 +1517,6 @@ export async function importRepositoryFiles(
 
       for (const file of orderedFiles) {
         try {
-          seenPaths.add(file.path);
           const parsed = parsedByPath.get(file.path);
           if (!parsed) {
             skipped += 1;
@@ -1591,23 +1602,25 @@ export async function importRepositoryFiles(
         }
       }
 
-      // Drop imported pages that disappeared remotely (keep local-only pages).
+      // Keep pages moving to another tab and avoid pruning incomplete fetches.
       const pathPrefix = rootPrefix ? `${rootPrefix}/` : "";
-      data.documents = data.documents.filter((d) => {
-        if (d.spaceId !== space.id || d.locale !== locale) return true;
-        if (d.kind !== "page" || !d.sourcePath) return true;
-        if (docSection(d) !== section) return true;
-        if (
-          rootPrefix &&
-          d.sourcePath !== rootPrefix &&
-          !d.sourcePath.startsWith(pathPrefix)
-        ) {
-          return true;
-        }
-        if (seenPaths.has(d.sourcePath)) return true;
-        removed += 1;
-        return false;
-      });
+      if (part.complete !== false) {
+        data.documents = data.documents.filter((d) => {
+          if (d.spaceId !== space.id || d.locale !== locale) return true;
+          if (d.kind !== "page" || !d.sourcePath) return true;
+          if (docSection(d) !== section) return true;
+          if (
+            rootPrefix &&
+            d.sourcePath !== rootPrefix &&
+            !d.sourcePath.startsWith(pathPrefix)
+          ) {
+            return true;
+          }
+          if (incomingPaths.has(d.sourcePath)) return true;
+          removed += 1;
+          return false;
+        });
+      }
 
       // Reassign positions from import order within each parent group.
       const importedDocs = data.documents.filter(

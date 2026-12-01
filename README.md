@@ -185,6 +185,8 @@ Le portail reprend la structure de react.dev : une barre du haut avec la recherc
 
 Dans « Importer depuis GitHub », le champ « Dossier docs » alimente Reference. Les champs facultatifs « Dossier Learn » et « Dossier Blog » alimentent les deux autres onglets ; une bulle d’aide (ⓘ) explique chaque champ. Les trois dossiers doivent être différents ; si l’un est inclus dans un autre (`docs` et `docs/learn`), chaque fichier va dans le dossier le plus précis. Les notes de version forment une liste à plat, datée par le champ `date` du frontmatter ou par une date dans le chemin (`2026/10/01/…` ou `2026-10-01-…`). Un `index.md` ou `README.md` sans date à la racine du blog sert d’introduction.
 
+Utilisez **Charger le profil du dépôt** pour lire `.documentalist/import.json` sur la branche saisie et préremplir les champs. Pour une source GitHub déjà liée, ouvrez **Changer de dépôt…**, chargez le profil, vérifiez les dossiers et conservez **Mettre à jour l’espace actuel**. L’import enregistre le nouveau périmètre et actualise les brouillons de cet espace. Publiez une nouvelle version du portail quand le résultat est prêt. Une resynchronisation ordinaire reprend les chemins enregistrés.
+
 Dans l’espace de rédaction, les onglets filtrent l’arborescence ; une page créée va dans l’onglet ouvert, une sous-page suit l’onglet de son parent. « Plus → Déplacer vers l’onglet … » change l’onglet d’une page et de ses sous-pages. Les articles du blog ont un champ « Date de publication ».
 
 ## Apparence, lecture et navigation
