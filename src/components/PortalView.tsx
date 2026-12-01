@@ -31,6 +31,7 @@ import {
   type AccountIdentity,
 } from "@/components/AccountNavigation";
 import { PortalSearch } from "@/components/PortalSearch";
+import { SpaceOptions } from "@/components/SpaceOptions";
 import { DocumentContent } from "@/components/DocumentContent";
 import { TocPanel } from "@/components/TocPanel";
 import { PortalLocaleSync } from "@/components/PortalLocaleSync";
@@ -344,11 +345,7 @@ export function PortalView({
       }
       className="reader-select w-full"
     >
-      {availableSpaces.map((s) => (
-        <option key={s.id} value={s.id}>
-          {s.name}
-        </option>
-      ))}
+      <SpaceOptions spaces={availableSpaces} />
     </select>
   ) : null;
   const mobileControls = (

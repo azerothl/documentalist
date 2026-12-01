@@ -246,6 +246,8 @@ L’API est anonyme, en lecture seule et accessible depuis d’autres origines v
 
 ## Onglets Learn, Reference et Blog
 
+Dans `/app`, le sélecteur d’espace regroupe les noms de type `organisation/projet` sous le nom de l’organisation. Les espaces tels que Product docs et API docs restent accessibles en haut de la liste.
+
 Le portail reprend la structure de react.dev : une barre du haut avec la recherche et les onglets, la navigation de l’onglet à gauche, la page au centre et « Sur cette page » à droite.
 
 - **Reference** : documentation de référence. Les documents créés avant les onglets y restent.

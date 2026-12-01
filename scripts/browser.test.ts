@@ -749,6 +749,42 @@ test(
         await page.getByText("Révoquée", { exact: false }).waitFor();
         assert.equal(await page.getByRole("button", { name: "Révoquer Agent navigateur" }).count(), 0);
       });
+      await t.test("le sélecteur d’espace regroupe les projets par organisation", async () => {
+        const spaceIds: string[] = [];
+        for (const name of [
+          "example-org/project",
+          "other-org/project",
+          "Example-Org/second — Documentation",
+        ]) {
+          const created = await page.request.post(origin + "/api/spaces", {
+            headers: { Origin: origin },
+            data: { name },
+          });
+          assert.ok(created.ok());
+          spaceIds.push((await created.json()).space.id);
+        }
+
+        await page.goto(origin + "/app?space=spc_product");
+        const selector = page.getByLabel("Espace de documentation", {
+          exact: true,
+        });
+        assert.ok(
+          (await selector.locator(":scope > option").allTextContents()).includes(
+            "Product docs",
+          ),
+        );
+        assert.deepEqual(
+          await selector.locator("optgroup[label='example-org'] > option").allTextContents(),
+          ["project", "second — Documentation"],
+        );
+        assert.deepEqual(
+          await selector.locator("optgroup[label='other-org'] > option").allTextContents(),
+          ["project"],
+        );
+        assert.equal(await selector.locator("optgroup").count(), 2);
+        await selector.selectOption(spaceIds[1]);
+        await page.waitForURL((url) => url.searchParams.get("space") === spaceIds[1]);
+      });
       await t.test(
         "compte lecteur : recherche, navigation et liens directs sans éditeur",
         async () => {
@@ -808,6 +844,11 @@ test(
               readingDocumentId,
             );
             await rp.screenshot({ path: "artifacts/reader-desktop.png" });
+            const selector = rp.getByRole("combobox", { name: "Documentation space" });
+            assert.deepEqual(
+              await selector.locator("optgroup[label='example-org'] > option").allTextContents(),
+              ["project", "second — Documentation"],
+            );
           } finally {
             await reader.close();
           }

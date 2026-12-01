@@ -100,7 +100,8 @@ export const referencePages: GuidePage[] = [
     [
       "Spaces & tree",
       "## Classification",
-      "The space selector changes the documentation collection. Learn, Reference and Blog filter its tree. A new root page uses the active tab; a child inherits its parent’s tab. “Plus → Déplacer…” provides a keyboard-friendly alternative to drag and drop. Moving between tabs also moves descendants; cycles and duplicate sibling slugs are rejected.",
+      "In /app, the space selector groups names in the organization/project format under the organization name and shows each project underneath. Spaces without this format appear at the top.",
+      "Learn, Reference and Blog filter the selected space’s tree. A new root page uses the active tab; a child inherits its parent’s tab. “Plus → Déplacer…” provides a keyboard-friendly alternative to drag and drop. Moving between tabs also moves descendants; cycles and duplicate sibling slugs are rejected.",
       "## Versions",
       "“Outils → Nouvelle version” clones the current space into its version group. Labels such as current or v1.0 distinguish versions; each copy has independent drafts and publication. Selected-space accounts need an administrator to create versions and explicitly grant the new space. A version is not automatically synchronized with its sibling.",
       "## Languages",
@@ -111,7 +112,8 @@ export const referencePages: GuidePage[] = [
     [
       "Espaces et arborescence",
       "## Classement",
-      "Le sélecteur d’espace change de documentation. Learn, Reference et Blog filtrent son arbre. Une page racine utilise l’onglet actif ; une sous-page hérite de l’onglet du parent. « Plus → Déplacer… » permet de classer sans glisser-déposer. Le déplacement vers un onglet entraîne les descendants ; les cycles et slugs identiques entre frères sont refusés.",
+      "Dans /app, le sélecteur d’espace regroupe les noms au format organisation/projet sous le nom de l’organisation et affiche chaque projet en dessous. Les autres espaces apparaissent en haut de la liste.",
+      "Learn, Reference et Blog filtrent l’arborescence de l’espace sélectionné. Une page racine utilise l’onglet actif ; une sous-page hérite de l’onglet du parent. « Plus → Déplacer… » permet de classer sans glisser-déposer. Le déplacement vers un onglet entraîne les descendants ; les cycles et slugs identiques entre frères sont refusés.",
       "## Versions",
       "« Outils → Nouvelle version » copie l’espace dans son groupe de versions. Un libellé comme current ou v1.0 les distingue ; chaque copie possède ses brouillons et sa publication. Un compte limité doit demander la création de version et l’autorisation du nouvel espace à l’administrateur. Les versions ne se synchronisent pas entre elles.",
       "## Langues",
