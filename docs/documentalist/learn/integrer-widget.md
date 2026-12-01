@@ -14,4 +14,6 @@
 
 `lang` sélectionne une langue configurée dans l'espace. Si ce paramètre est omis, le widget utilise la langue par défaut. `page` est facultatif. Il accepte le chemin de la page depuis l'onglet, comme `learn/start-here`.
 
+Les blocs de code affichent la coloration de leur langage quand il est renseigné et pris en charge. Le widget conserve un affichage en texte simple pour les autres blocs.
+
 Si le site utilise une politique CSP, autoriser l'origine Documentalist dans `script-src`, `style-src` et `connect-src`. Le widget affiche le contenu du dernier instantané public. Après avoir corrigé un brouillon, publier l'espace pour rendre la modification visible dans le widget.

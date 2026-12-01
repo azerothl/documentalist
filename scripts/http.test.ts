@@ -208,8 +208,23 @@ test("Parcours HTTP avec données isolées", { timeout: 180_000 }, async (t) => 
           spaceId: space.id, locale: "fr", title, ...attrs,
         })).document;
       const category = await create("Guides", { kind: "category", section: "learn" });
+      const example = 'print("<code>&")\n# commentaire';
+      const codeBlock = (language: string, text: string) => ({
+        type: "codeBlock", attrs: { language }, content: [{ type: "text", text }],
+      });
+      const installation = content("MARQUEUR_PUBLIC");
       const page = await create("Installation", {
-        parentId: category.id, section: "learn", content: content("MARQUEUR_PUBLIC"),
+        parentId: category.id,
+        section: "learn",
+        content: {
+          ...installation,
+          content: [
+            ...installation.content,
+            codeBlock("python", example),
+            codeBlock("unknown-language", "Unsupported code remains untouched"),
+            codeBlock("python", "x".repeat(8_001)),
+          ],
+        },
       });
       const hidden = await create("Catégorie masquée", { kind: "category" });
       await json(`/api/documents/${hidden.id}`, "PATCH", { hidden: true });
@@ -233,8 +248,17 @@ test("Parcours HTTP avec données isolées", { timeout: 180_000 }, async (t) => 
       const read = await external(pageUrl);
       assert.equal(read.status, 200);
       const { page: published } = await read.json();
-      assert.equal(published.markdown.trim(), "MARQUEUR_PUBLIC");
+      assert.match(published.markdown, /^MARQUEUR_PUBLIC/);
       assert.match(JSON.stringify(published.content), /MARQUEUR_PUBLIC/);
+      assert.ok(!Object.hasOwn(published, "codeHighlights"));
+      const enriched = await external(`${pageUrl}&highlight=code`);
+      assert.equal(enriched.status, 200);
+      const { page: highlighted } = await enriched.json();
+      assert.deepEqual(highlighted.content, published.content);
+      assert.deepEqual(Object.keys(highlighted.codeHighlights), ["1"]);
+      const segments: [string, string[]][] = highlighted.codeHighlights["1"];
+      assert.equal(segments.map(([text]) => text).join(""), example);
+      assert.ok(segments.some(([, scopes]) => scopes.includes("hljs-string")));
       for (const [q, ids] of [
         ["MARQUEUR_PUBLIC", [page.id]],
         ["MARQUEUR_CACHE", []],
@@ -258,7 +282,7 @@ test("Parcours HTTP avec données isolées", { timeout: 180_000 }, async (t) => 
       assert.equal(preflight.status, 204);
       assert.equal(preflight.headers.get("access-control-allow-origin"), "*");
       await json(`/api/spaces/${space.id}/publish`, "POST", { accessMode: "password", accessPassword: "widget-private-code" });
-      for (const path of [url, pageUrl, `${url}?q=MARQUEUR_BROUILLON`]) {
+      for (const path of [url, pageUrl, `${pageUrl}&highlight=code`, `${url}?q=MARQUEUR_BROUILLON`]) {
         assert.equal((await external(path)).status, 404);
         assert.equal((await request(path)).status, 404);
       }

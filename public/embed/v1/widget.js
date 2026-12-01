@@ -76,7 +76,7 @@
     }
   }
 
-  function renderNode(node, base) {
+  function renderNode(node, base, codeHighlights, path) {
     if (node.type === "text") {
       let text = document.createTextNode(node.text ?? "");
       for (const mark of node.marks ?? []) {
@@ -121,12 +121,25 @@
             ? tags[node.type]
             : "div";
     const block = element(tag);
-    const children = (node.content ?? []).map((child) =>
-      renderNode(child, base),
+    const children = (node.content ?? []).map((child, index) =>
+      renderNode(child, base, codeHighlights, `${path}.${index}`),
     );
     if (tag === "pre") {
       const code = element("code");
-      code.append(...children);
+      const segments = codeHighlights?.[path];
+      if (segments) {
+        for (const [text, scopes] of segments) {
+          if (scopes.length) {
+            const span = element("span", text);
+            span.classList.add(...scopes);
+            code.append(span);
+          } else {
+            code.append(text);
+          }
+        }
+      } else {
+        code.append(...children);
+      }
       block.tabIndex = 0;
       block.append(code);
     } else {
@@ -277,13 +290,16 @@
         this.status.textContent = this.t.loading;
         const url = new URL(endpoint);
         url.pathname += `/${path}`;
+        url.searchParams.set("highlight", "code");
         try {
           const { page } = await this.read(url, controller.signal);
           if (controller.signal.aborted) return;
           const heading = element("h2", page.title);
           heading.tabIndex = -1;
           const blocks = page.content.content ?? [];
-          const rendered = blocks.map((block) => renderNode(block, page.url));
+          const rendered = blocks.map((block, index) =>
+            renderNode(block, page.url, page.codeHighlights, String(index)),
+          );
           if (
             blocks[0]?.type === "heading" &&
             Number(blocks[0].attrs?.level) === 1 &&
