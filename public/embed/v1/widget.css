@@ -1,0 +1,98 @@
+:host {
+  display: block;
+  font: inherit;
+  color: inherit;
+  accent-color: var(--documentalist-accent, currentColor);
+}
+
+section {
+  padding: clamp(0.75rem, 3vw, 1.5rem);
+  border: 1px solid currentColor;
+  border-radius: var(--documentalist-radius, 0.75rem);
+  background: var(--documentalist-background, transparent);
+  overflow: auto;
+}
+
+header,
+.controls,
+form {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+header {
+  justify-content: space-between;
+  align-items: baseline;
+}
+header h2,
+article > h2 {
+  margin: 0;
+}
+.controls {
+  margin-block-start: 1rem;
+}
+form,
+label {
+  min-width: 0;
+}
+label {
+  display: grid;
+  gap: 0.25rem;
+}
+input,
+select,
+button {
+  font: inherit;
+  max-width: 100%;
+}
+select,
+input[type="search"],
+button {
+  min-height: 2rem;
+}
+input[type="search"] {
+  box-sizing: border-box;
+}
+a {
+  color: var(--documentalist-accent, inherit);
+}
+[role="status"]:empty {
+  margin: 0;
+}
+ul:empty,
+article:empty {
+  display: none;
+}
+article {
+  margin-block-start: 1.5rem;
+  overflow-wrap: anywhere;
+}
+article img {
+  max-width: 100%;
+  height: auto;
+}
+article pre {
+  overflow: auto;
+}
+article table {
+  border-collapse: collapse;
+}
+article :is(th, td) {
+  border: 1px solid currentColor;
+  padding: 0.3rem;
+}
+article aside {
+  padding-inline-start: 0.75rem;
+  border-inline-start: 0.2rem solid currentColor;
+}
+.results {
+  padding-inline-start: 1.25rem;
+}
+.results li {
+  margin-block: 0.5rem;
+}
+.results p {
+  margin: 0.2rem 0 0;
+}

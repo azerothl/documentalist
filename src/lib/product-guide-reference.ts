@@ -332,6 +332,28 @@ export const referencePages: GuidePage[] = [
     ],
   ),
   reference(
+    "doc_public_docs_api",
+    "public-docs-api",
+    [
+      "Public documentation API",
+      "## Base URL and access",
+      "Send anonymous GET requests to /api/public/v1/spaces/{slug} from a browser or server. Use the slug of the published portal for the version you want. Add ?lang=fr or another configured locale. Without lang, the space's default locale applies. The API allows cross-origin reads via CORS.",
+      "## Responses",
+      "- GET /api/public/v1/spaces/{slug} returns space and pages. The table of contents includes page, category and link entries with their IDs, parent IDs, sections, paths and portal URLs. A link entry includes its destination in href.\n- Append a path from the table of contents, such as /learn/start-here, to read a page or category. The page object includes markdown and content (TipTap JSON).\n- Add ?q=publication to the space URL to obtain space and results. The query accepts 1–200 characters. Up to 50 matches include excerpts, with title matches first. Combine lang and q when needed.",
+      "## Visibility",
+      "Only snapshots of public spaces are available. An unknown locale, missing page, unpublished space or protected space returns 404. Hidden pages and their descendants are excluded. The server checks current access on every request. See Learn → Embed public documentation for the JavaScript widget.",
+    ],
+    [
+      "API de documentation publique",
+      "## URL et accès",
+      "Envoyez des requêtes GET anonymes à /api/public/v1/spaces/{slug} depuis un navigateur ou un serveur. Utilisez le slug du portail publié de la version voulue. Ajoutez ?lang=fr ou une autre langue configurée. Sans lang, la langue par défaut de l'espace s'applique. L'API autorise les lectures interorigines via CORS.",
+      "## Réponses",
+      "- GET /api/public/v1/spaces/{slug} renvoie space et pages. Le sommaire contient pages, catégories et liens avec identifiants, parents, onglets, chemins et URL du portail. Une entrée de lien fournit sa destination dans href.\n- Ajoutez un chemin du sommaire, comme /learn/start-here, pour lire une page ou une catégorie. L'objet page contient markdown et content (JSON TipTap).\n- Ajoutez ?q=publication à l'URL de l'espace pour obtenir space et results. La requête accepte 1 à 200 caractères. Jusqu'à 50 résultats incluent un extrait, avec priorité aux titres correspondants. Combinez lang et q si nécessaire.",
+      "## Visibilité",
+      "Seuls les instantanés des espaces publics sont accessibles. Une langue inconnue, une page absente ou un espace non publié ou protégé renvoie 404. Les pages masquées et leurs descendants sont exclus. Le serveur vérifie l'accès à chaque requête. Voir Learn → Intégrer une documentation publique pour le widget JavaScript.",
+    ],
+  ),
+  reference(
     "doc_troubleshooting",
     "troubleshooting",
     [

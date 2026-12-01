@@ -2,6 +2,8 @@
 
 Plateforme de documentation avec espaces, pages imbriquées, édition par blocs et portails publiés. Application Next.js 16 / React 19 / TipTap, avec comptes locaux et stockage SQLite chiffré.
 
+[Découvrir Documentalist et essayer le widget](https://documentalist.akasha-labs.com/presentation).
+
 ## Aperçu
 
 Captures des espaces d’exemple Product docs et API docs. Elles sont générées par `npm run docs:screenshots` après `npm run build` et mises à jour à chaque modification visible de l’interface.
@@ -40,6 +42,8 @@ Ouvrir [le compte initial](http://localhost:3000/setup). Le code d’installatio
 - `/app` : rédaction et consultation ;
 - `/team` : comptes, rôles, activité et sauvegardes ;
 - `/mcp` : serveur MCP en lecture seule pour les publications accessibles ;
+- `/presentation` : présentation de Documentalist et démonstration du widget ;
+- `/api/public/v1/spaces/{slug}` : API JSON pour intégrer une documentation publique ;
 - `/p/{slug}` : portail publié, avec les onglets Learn, Reference et Blog (`/p/{slug}/learn/…`, `/p/{slug}/reference/…`, `/p/{slug}/blog/…`), et le choix de version et de langue. Les anciens liens sans onglet ouvrent toujours la page dans Reference.
 
 Pour les réglages d’hébergement, partir de [.env.example](.env.example). `DOCUMENTALIST_URL` doit correspondre à l’URL réellement ouverte par les utilisateurs. En production, utiliser HTTPS ; pour un serveur de production **local sur HTTP**, définir explicitement `DOCUMENTALIST_COOKIE_SECURE=false`.
@@ -51,55 +55,75 @@ npm run build
 npm start
 ```
 
-## Déployer sur la Dedibox
+## Déployer sur un serveur Linux
 
-Documentalist peut partager le serveur d’Agent Arena. L’application tourne dans son propre conteneur, écoute uniquement sur `127.0.0.1:3035` et conserve ses données dans `/data/documentalist`. Caddy termine HTTPS pour `documentalist.akasha-labs.com`; son bloc est ajouté à la configuration existante sans remplacer celui d’Agent Arena.
+Cette procédure utilise Git, Docker avec le plugin Compose et un proxy inverse HTTPS. Elle convient à un VPS, à un serveur dédié ou à une machine Linux auto-hébergée.
 
-Avant l’installation, faire pointer l’enregistrement DNS A `documentalist.akasha-labs.com` vers `62.210.65.167`. Le serveur doit déjà avoir Docker Compose, Caddy, le compte `azerothl` et le compte de déploiement `agent-deploy` utilisés par Agent Arena.
+### Préparer le serveur
 
-### Préparer l’accès GitHub en lecture seule
+Faire pointer le DNS de votre domaine vers le serveur. Pour une installation publique avec Caddy et son HTTPS automatique, rendre les ports 80 et 443 accessibles.
 
-Sur le serveur, sous `azerothl`, créer une clé distincte qui permet uniquement de lire le dépôt privé :
-
-```sh
-mkdir -p ~/.ssh
-chmod 700 ~/.ssh
-ssh-keygen -t ed25519 -C documentalist-dedibox-readonly -f ~/.ssh/documentalist-readonly -N ''
-```
-
-Ajouter le contenu de `~/.ssh/documentalist-readonly.pub` dans GitHub → Documentalist → Settings → Deploy keys, sans cocher l’accès en écriture. Le fichier `/home/azerothl/.ssh/github_known_hosts` doit déjà contenir la clé d’hôte GitHub vérifiée, comme pour Agent Arena.
-
-Cloner le dépôt et configurer sa clé :
+Cloner le dépôt avec un compte disposant d'un accès en lecture. Pour un dépôt privé, utiliser par exemple une clé de déploiement GitHub en lecture seule.
 
 ```sh
-GIT_SSH_COMMAND='ssh -i /home/azerothl/.ssh/documentalist-readonly -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=/home/azerothl/.ssh/github_known_hosts' \
-  git clone git@github.com:azerothl/documentalist.git /home/azerothl/documentalist
-git -C /home/azerothl/documentalist config core.sshCommand \
-  'ssh -i /home/azerothl/.ssh/documentalist-readonly -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=/home/azerothl/.ssh/github_known_hosts'
+git clone https://github.com/azerothl/documentalist.git
+cd documentalist
 ```
 
-Depuis le clone, lancer une fois le bootstrap :
+### Configuration et données persistantes
+
+Préparer les données persistantes et le fichier d'environnement. Sur une installation existante, conserver `/etc/documentalist/production.env` et modifier ses valeurs si nécessaire.
 
 ```sh
-cd /home/azerothl/documentalist
-sudo bash scripts/bootstrap-production-server.sh
+sudo install -d -m 0700 /etc/documentalist
+sudo install -d -o 1000 -g 1000 -m 0750 /data/documentalist
+sudoedit /etc/documentalist/production.env
+sudo chmod 0600 /etc/documentalist/production.env
 ```
 
-Le bootstrap ajoute un bloc Caddy, prépare `/etc/documentalist/production.env` et `/data/documentalist`, installe une commande distante SSH limitée au déploiement de Documentalist, puis démarre l’application. Il préserve le bloc Caddy d’Agent Arena. Les données et la clé de chiffrement restent sur le volume hôte et ne sont pas remplacées lors des mises à jour.
+Dans ce fichier, remplacer `docs.example.com` par le domaine choisi. Ajouter les réglages SMTP si l'application doit envoyer des invitations ou des liens magiques.
 
-Le code d’installation du premier compte administrateur est créé dans `/data/documentalist/setup-token`. Ouvrir `https://documentalist.akasha-labs.com/setup` et utiliser ce code. Le retirer après la création du compte. Conserver des sauvegardes de `/data/documentalist`, notamment de `encryption.key` avec la base SQLite.
+```dotenv
+DOCUMENTALIST_URL=https://docs.example.com
+DOCUMENTALIST_COOKIE_SECURE=true
+```
 
-### Mises à jour automatiques
+### Démarrer Documentalist
 
-Le workflow `.github/workflows/checks.yml` exécute lint, vérification TypeScript, tests unitaires, tests HTTP et navigateur, compilation et audit des dépendances de production. Sur `main`, le déploiement est un second job du même workflow : il ne démarre qu’après la réussite de tous ces contrôles. Le SHA vérifié est transmis par SSH au serveur, qui annule le déploiement si `main` a avancé entre-temps, construit cette version précise et attend que `/login` réponde.
+Construire et démarrer l'application depuis le dépôt.
 
-Les PR passent par les mêmes contrôles avant fusion. Après le smoke test de `/login`, vérifier aussi le portail réel et, si utilisé, une connexion MCP ; une simple requête GET sur `/mcp` renvoie normalement 405.
+```sh
+sudo docker compose up -d --build
+sudo docker compose ps
+```
 
-Le job de déploiement reste inactif tant que la variable Actions `DOCUMENTALIST_DEPLOY_ENABLED` n’est pas égale à `true`. Une fois le bootstrap terminé, définir cette variable à `true` et lancer le workflow manuellement sur `main` pour le premier déploiement ; les pushes suivants sur `main` déploient automatiquement après validation.
+Configurer le proxy inverse pour qu'il serve le domaine en HTTPS et transmette les requêtes à `127.0.0.1:3035`. Avec Caddy, ajouter ce bloc au Caddyfile puis valider et recharger la configuration.
 
-Le dépôt utilise ces secrets Actions : `DOCUMENTALIST_DEPLOY_HOST`, `DOCUMENTALIST_DEPLOY_USER`, `DOCUMENTALIST_DEPLOY_SSH_PRIVATE_KEY` et `DOCUMENTALIST_DEPLOY_SSH_KNOWN_HOSTS`. Le bootstrap installe la clé publique correspondante dans le compte `agent-deploy`; la clé privée doit rester dans le secret GitHub. La valeur de `DOCUMENTALIST_DEPLOY_SSH_KNOWN_HOSTS` doit contenir la clé SSH de la Dedibox vérifiée, avec l’adresse IP utilisée par `DOCUMENTALIST_DEPLOY_HOST`.
+```caddyfile
+docs.example.com {
+    reverse_proxy 127.0.0.1:3035
+}
+```
+
+Lire le code d'installation avec `sudo cat /data/documentalist/setup-token`, puis ouvrir `/setup` sur votre domaine pour créer le premier compte administrateur. Retirer le fichier du code après utilisation. Sauvegarder `/data/documentalist`, en conservant la clé `encryption.key` avec la base SQLite.
+
+### Mettre à jour le serveur
+
+Depuis le dépôt, récupérer la version à déployer, reconstruire le conteneur et vérifier que `/login` répond sur votre domaine.
+
+```sh
+git pull --ff-only
+sudo docker compose up -d --build
+sudo docker compose ps
+```
+
+Le workflow [GitHub Actions](.github/workflows/checks.yml) peut aussi déployer `main` après validation lorsque `DOCUMENTALIST_DEPLOY_ENABLED` vaut `true`. Pour l'utiliser sur un autre serveur, adapter les chemins, les comptes, le domaine et la clé de déploiement dans les [scripts de production](scripts/bootstrap-production-server.sh), le [script exécuté à distance](scripts/deploy-production-server.sh) et les [fichiers de configuration](deploy). Configurer ensuite les secrets Actions `DOCUMENTALIST_DEPLOY_HOST`, `DOCUMENTALIST_DEPLOY_USER`, `DOCUMENTALIST_DEPLOY_SSH_PRIVATE_KEY` et `DOCUMENTALIST_DEPLOY_SSH_KNOWN_HOSTS`. Ce dernier doit contenir la clé d'hôte vérifiée du serveur, associée au nom ou à l'adresse utilisée pour s'y connecter.
 
 La compilation utilise webpack et un correctif ciblé pour les volumes Windows qui renvoient une erreur incorrecte pour `readlink`. Le correctif est inactif sur les autres systèmes.
+
+### Déploiement de l’instance Documentalist
+
+L’instance `documentalist.akasha-labs.com` partage une Dedibox avec Agent Arena. Son conteneur utilise `127.0.0.1:3035` et le répertoire `/data/documentalist`. Les scripts de production configurent son accès de déploiement et son hôte Caddy séparément. Consultez la section précédente pour adapter l’installation à un autre serveur.
 
 ## Fonctions disponibles
 
@@ -167,6 +191,7 @@ Les chemins suivants sont relatifs à `/p/product-docs/learn/` ; ajouter `?lang=
 | Langues et versions | `languages-and-versions` |
 | Configuration et utilisation de l’IA | `use-ai` |
 | Connexion d’un agent, clés et contrôle des restrictions | `connect-an-agent` |
+| Intégration dans un site ou une application | `embed-public-docs` |
 | Recherche, lecture, apparence et mobile | `read-and-navigate` |
 | Révisions, sauvegardes et récupération | `back-up-and-restore` |
 | SMTP, exploitation et vérifications de déploiement | `operate-the-platform` |
@@ -174,6 +199,46 @@ Les chemins suivants sont relatifs à `/p/product-docs/learn/` ; ajouter `?lang=
 La référence décrit aussi les limites : traduction par copie et non automatique, synchronisation depuis un espace ouvert et non par tâche serveur permanente, variables/modèles/extraits sans éditeur de gestion complet, et absence d’OAuth interactif pour MCP. En mode Question, l’IA classe actuellement des extraits de l’espace courant ; le choix « Page » ne constitue pas une garantie d’isolation à cette seule page.
 
 Les sources et règles de mise à jour du guide sont décrites dans [la maintenance documentaire](docs/documentation-maintenance.md). La mise à jour automatique rafraîchit uniquement les pages officielles de Product docs et conserve les instantanés publiés des autres pages ; elle n’insère pas leurs brouillons dans le portail. Elle ne crée pas de publication si cet espace n’était pas publié.
+
+## Intégrer une documentation publique
+
+Publiez l’espace avec l’option **Public, sans restriction**, puis reprenez son slug depuis l’URL `/p/{slug}`. Chaque version utilise le slug de son propre portail.
+
+### Widget JavaScript
+
+Ajoutez ce composant Web à la page de votre site. Remplacez le domaine et le slug par ceux de votre portail. Le widget charge le sommaire, recherche dans le contenu publié et affiche les pages sur place, avec un lien vers le portail.
+
+```html
+<script src="https://docs.example.com/embed/v1/widget.js" defer></script>
+<documentalist-docs space="product-docs" lang="fr" page="learn/start-here">
+  <a href="https://docs.example.com/p/product-docs?lang=fr">Lire la documentation</a>
+</documentalist-docs>
+```
+
+Le script se charge une fois par page. `lang` est facultatif et utilise la langue par défaut de l’espace. `page` est facultatif et accepte le chemin après `/p/{slug}/`, onglet compris. Sans `page`, le widget ouvre la première page disponible. Il hérite de la police et de la couleur du site. Les variables CSS `--documentalist-accent`, `--documentalist-background` et `--documentalist-radius` permettent de l’adapter. Si votre site définit une politique CSP, autorisez le domaine de Documentalist dans `script-src`, `style-src` et `connect-src`. Autorisez aussi dans `img-src` les domaines des images que vous souhaitez afficher.
+
+### API HTTP v1
+
+Utilisez `GET` depuis le navigateur ou un serveur. Dans les chemins ci-dessous, `{base}` désigne `/api/public/v1/spaces/{slug}`.
+
+| Requête | Résultat JSON |
+| --- | --- |
+| `{base}?lang=fr` | `space` et `pages`, le sommaire ordonné par onglet et arborescence |
+| `{base}/learn/start-here?lang=fr` | `space` et `page`, avec le Markdown publié dans `page.markdown` et les blocs TipTap dans `page.content` |
+| `{base}?lang=fr&q=publication` | `space` et `results`, jusqu’à 50 résultats avec extraits |
+
+Les entrées du sommaire contiennent notamment `kind`, `parentId`, `section`, `path` et `url` (lien vers le portail). Utilisez `path` pour lire une page ou une catégorie. Une entrée de type `link` fournit sa destination dans `href`. La recherche accepte 1 à 200 caractères et privilégie les titres correspondants.
+
+```js
+const response = await fetch(
+  "https://docs.example.com/api/public/v1/spaces/product-docs/learn/start-here?lang=fr",
+);
+if (!response.ok) throw new Error(`Documentalist HTTP ${response.status}`);
+const { page } = await response.json();
+console.log(page.markdown);
+```
+
+L’API est anonyme, en lecture seule et accessible depuis d’autres origines via CORS. Elle renvoie `404` pour les espaces protégés ou non publiés, les langues inconnues et les pages absentes ou masquées. Les brouillons et les descendants de pages masquées sont exclus. Un changement de visibilité est vérifié à chaque requête.
 
 ## Onglets Learn, Reference et Blog
 
@@ -284,5 +349,7 @@ npx playwright install chromium
 npm run test:browser
 npm audit --omit=dev
 ```
+
+Les tests HTTP vérifient la vitrine, les fichiers du widget et la visibilité de l’API publique. Le scénario navigateur couvre le changement de page et la recherche du widget sur une autre origine.
 
 Les tests utilisent des répertoires temporaires et ne touchent pas les données de travail. Les tests HTTP lancent une version compilée pour couvrir installation, connexion, rôles, protection des portails, absence de secrets, publication, import/export, révisions, sauvegardes et refus des destinations réseau internes. Les intégrations nécessitant un compte externe restent à vérifier avec les accès de cet environnement. La CI exécute ces vérifications sur Node.js 22.

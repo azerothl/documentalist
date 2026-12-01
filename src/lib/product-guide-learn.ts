@@ -381,6 +381,27 @@ export const learnPages: GuidePage[] = [
     ],
   ),
   lesson(
+    "embed-public-docs",
+    [
+      "Embed public documentation",
+      "Use an editor or administrator account to publish the space. You need access to the HTML or template of the site where the widget will appear.",
+      "## Steps",
+      "1. In Publier la documentation choose Public, sans restriction, then confirm.\n2. Copy the slug from /p/{slug} for the version you want to display.\n3. Add the HTML below to your site. Replace the sample host and space slug. Use lang to select a locale and page to choose an optional starting path from the portal, including its tab.\n4. Open your site in a private window. Change the selected page, try a search, and open the portal link.",
+      "```html\n<script src=\"https://docs.example.com/embed/v1/widget.js\" defer></script>\n<documentalist-docs space=\"product-docs\" lang=\"en\" page=\"learn/start-here\"></documentalist-docs>\n```",
+      "## Troubleshooting",
+      "If the script or styles fail to load, allow the Documentalist origin in script-src, style-src and connect-src on the host site's CSP. Check the portal, language and initial page in a signed-out window. Use GET /api/public/v1/spaces/{slug} to read the same published content in your own interface. See Reference → Public documentation API for the response format.",
+    ],
+    [
+      "Intégrer une documentation publique",
+      "Utilisez un compte rédacteur ou administrateur pour publier l'espace. Vous devez pouvoir modifier le HTML ou le modèle de la page qui recevra le widget.",
+      "## Étapes",
+      "1. Dans Publier la documentation, choisissez Public, sans restriction, puis confirmez.\n2. Copiez le slug de /p/{slug} pour la version à afficher.\n3. Ajoutez le HTML ci-dessous. Remplacez le domaine et le slug d'exemple. Utilisez lang pour choisir une langue et page pour choisir un chemin d'ouverture facultatif, onglet compris.\n4. Ouvrez votre site dans une fenêtre privée. Changez de page, testez la recherche et ouvrez le lien vers le portail.",
+      "```html\n<script src=\"https://docs.example.com/embed/v1/widget.js\" defer></script>\n<documentalist-docs space=\"product-docs\" lang=\"fr\" page=\"learn/start-here\"></documentalist-docs>\n```",
+      "## Dépannage",
+      "Si le script ou les styles ne chargent pas, autorisez l'origine de Documentalist dans script-src, style-src et connect-src de la CSP du site hôte. Vérifiez le portail, la langue et la page d'ouverture en navigation privée. Utilisez GET /api/public/v1/spaces/{slug} pour afficher le même contenu publié avec votre interface. Voir Reference → API de documentation publique pour le format des réponses.",
+    ],
+  ),
+  lesson(
     "operate-the-platform",
     [
       "Configure email and operate the platform",

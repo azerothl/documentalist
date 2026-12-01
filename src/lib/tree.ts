@@ -55,7 +55,13 @@ export function pathSlugs(
   docs: DocumentRecord[],
   documentId: string,
 ): string[] {
-  const byId = new Map(docs.map((d) => [d.id, d]));
+  return documentPath(new Map(docs.map((d) => [d.id, d])), documentId);
+}
+
+export function documentPath(
+  byId: ReadonlyMap<string, DocumentRecord>,
+  documentId: string,
+): string[] {
   const chain: string[] = [];
   let current = byId.get(documentId);
   while (current) {
