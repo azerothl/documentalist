@@ -38,7 +38,7 @@ Créer ou mettre à jour `.documentalist/import.json`, hors des racines de docum
 
 - Renseigner le dépôt GitHub et la branche destinés à l’import, qui peuvent différer de la branche de travail. Si ces valeurs restent inconnues, omettre les clés correspondantes et indiquer celles à compléter avant l’import. L’API exige `repository` et utilise `main` par défaut pour `branch`.
 - Associer `path` à **Dossier docs** (Reference), `learnPath` à **Dossier Learn** et `blogPath` à **Dossier Blog**. Omettre les clés des sections facultatives absentes. Choisir `locale` selon la langue du contenu importé. Le réglage concerne l’ensemble de l’import.
-- Conserver les autres paramètres déjà choisis. Garder les jetons hors du dépôt. Le fichier JSON sert de mémo de configuration et de corps de requête. Documentalist ne le lit pas automatiquement depuis GitHub.
+- Conserver les autres paramètres déjà choisis. Garder les jetons hors du dépôt. Le fichier JSON sert de mémo de configuration et de corps de requête. Le bouton **Charger le profil du dépôt** lit ce fichier sur la branche saisie et préremplit le formulaire. L’import enregistre les paramètres vérifiés, que la synchronisation reprendra ensuite.
 
 ## Vérifier avant de livrer
 

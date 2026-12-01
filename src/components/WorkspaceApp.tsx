@@ -1755,6 +1755,7 @@ export function WorkspaceApp({
         targetSpaceId={payload.space.id}
         targetSpaceName={payload.space.name}
         preferCurrentSpace={githubPreferCurrent}
+        currentSource={payload.space.importSource}
       />
 
       <Dialog
