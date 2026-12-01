@@ -12,6 +12,9 @@ import {
   sectionDocuments,
 } from "../src/lib/sections";
 import { docSection, type DocumentRecord } from "../src/lib/types";
+import { githubDocumentLinks } from "../src/lib/github-document-links";
+import { tipTapToMarkdown } from "../src/lib/markdown";
+import { publicPortalData } from "../src/lib/portal";
 import { parseGithubImportProfile } from "../src/lib/github-import-profile";
 
 test("le profil GitHub configure les onglets et écarte les champs privés ou hors profil", () => {
@@ -321,6 +324,74 @@ test("import par onglet, synchronisation et déplacement", async (t) => {
       const after = await store.listDocuments(spaceId);
       assert.equal(after.find((d) => d.id === folder.id)?.section, "learn");
       assert.equal(after.find((d) => d.id === child.id)?.section, "learn");
+    });
+    await t.test("liens GitHub dans les brouillons et les portails publiés", async () => {
+      const branch = "release/next";
+      const links = [
+        "[Démarrage](../learn/D%C3%A9marrage.md#r%C3%A9glages-1)",
+        "[Titre](/learn/D%C3%A9marrage.md#installation)",
+        "[Notes](https://github.com/acme/docs/blob/release/next/blog/v1.md)",
+        "[Dossier](https://github.com/acme/docs/tree/release/next/docs/guides)",
+        "[Source brute](https://raw.githubusercontent.com/acme/docs/refs/heads/release/next/blog/v1.md)",
+        "[Ailleurs](https://github.com/acme/docs/blob/main/blog/v1.md)",
+        "[Sources](../src/example.ts)",
+        "[Interne](guides/internal.md)",
+        "[Brouillon](draft.md)",
+        "[Ancre](#api)",
+      ].join("\n\n");
+      const { space } = await store.importRepositoryFiles(
+        {
+          provider: "github",
+          repository: "https://github.com/acme/docs.git/",
+          branch,
+          path: "docs",
+          spaceName: "Documentation de test",
+          parts: [
+            { section: "reference", root: "docs", files: [
+              { path: "docs/api.md", content: `# API\n\n${links}` },
+              { path: "docs/guides/index.md", content: "# Premiers pas" },
+              { path: "docs/guides/internal.md", content: "# Interne" },
+            ] },
+            { section: "learn", root: "learn", files: [
+              { path: "learn/Démarrage.md", content: "# Installation\n\n## Réglages\n\n## Réglages" },
+            ] },
+            { section: "blog", root: "blog", files: [
+              { path: "blog/v1.md", content: "# Version 1" },
+            ] },
+          ],
+        },
+        { ...github, branch },
+      );
+      const published = (await store.publishSpace(space.id, undefined, { accessMode: "public" }))!;
+      const snapshot = published.publishedSnapshot!;
+      const hiddenAncestor = snapshot.documents.find((page) => page.sourcePath === "docs/guides")!;
+      // The portal must not resolve a link to a page hidden through its parent.
+      hiddenAncestor.hidden = true;
+      const visible = publicPortalData(published, [], "en").documents;
+      const api = snapshot.documents.find((page) => page.sourcePath === "docs/api.md")!;
+      const installation = snapshot.documents.find((page) => page.sourcePath === "learn/Démarrage.md")!;
+      const publishedLinks = tipTapToMarkdown(visible.find((page) => page.id === api.id)!.content);
+      assert.ok(publishedLinks.includes(`[Démarrage](/p/${space.slug}/learn/installation?lang=en#section-1)`));
+      assert.ok(publishedLinks.includes(`[Titre](/p/${space.slug}/learn/installation?lang=en#document-title)`));
+      assert.ok(publishedLinks.includes(`[Notes](/p/${space.slug}/blog/version-1?lang=en)`));
+      assert.ok(publishedLinks.includes(`[Source brute](/p/${space.slug}/blog/version-1?lang=en)`));
+      assert.ok(publishedLinks.includes("[Dossier](https://github.com/acme/docs/tree/release/next/docs/guides)"));
+      assert.ok(publishedLinks.includes("[Ailleurs](https://github.com/acme/docs/blob/main/blog/v1.md)"));
+      assert.ok(publishedLinks.includes("[Sources](https://github.com/acme/docs/blob/release/next/src/example.ts)"));
+      assert.ok(publishedLinks.includes("[Interne](https://github.com/acme/docs/blob/release/next/docs/guides/internal.md)"));
+      assert.ok(publishedLinks.includes("[Brouillon](https://github.com/acme/docs/blob/release/next/docs/draft.md)"));
+      assert.ok(publishedLinks.includes("[Ancre](#document-title)"));
+      assert.ok(tipTapToMarkdown(api.content).includes("[Démarrage](../learn/D%C3%A9marrage.md#r%C3%A9glages-1)"));
+
+      const modeEditor = githubDocumentLinks(space, snapshot.documents, "editor");
+      assert.ok(tipTapToMarkdown(modeEditor(api)).includes(
+        `[Démarrage](/app?space=${space.id}&doc=${installation.id}&lang=en#section-2)`,
+      ));
+      const modeViewer = githubDocumentLinks(space, snapshot.documents, "viewer");
+      const viewerLinks = tipTapToMarkdown(modeViewer(api));
+      assert.ok(viewerLinks.includes(`[Titre](/app?space=${space.id}&doc=${installation.id}&lang=en#document-title)`));
+      const guidesIndex = snapshot.documents.find((page) => page.sourcePath === "docs/guides/index.md")!;
+      assert.ok(viewerLinks.includes(`[Dossier](/app?space=${space.id}&doc=${guidesIndex.id}&lang=en)`));
     });
   } finally {
     const { database } = await import("../src/lib/database");

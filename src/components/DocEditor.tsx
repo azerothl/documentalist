@@ -27,6 +27,7 @@ type Props = {
   content: TipTapDoc;
   editable?: boolean;
   showToolbar?: boolean;
+  linkImportedHeadings?: boolean;
   onChange?: (content: TipTapDoc) => void;
   locale?: string;
 };
@@ -169,6 +170,7 @@ export function DocEditor({
   content,
   editable = true,
   showToolbar = true,
+  linkImportedHeadings = false,
   onChange,
   locale = "fr",
 }: Props) {
@@ -321,6 +323,16 @@ export function DocEditor({
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setSlash(null);
   }, [documentId, content, editor]);
+
+  useEffect(() => {
+    if (!editor || !linkImportedHeadings) return;
+    const headings = editor.view.dom.querySelectorAll("h1, h2, h3");
+    headings.forEach((heading, index) => {
+      heading.id = `section-${index}`;
+    });
+    const fragment = window.location.hash.match(/^#section-(\d+)$/);
+    if (fragment) headings[Number(fragment[1])]?.scrollIntoView();
+  }, [documentId, content, editor, linkImportedHeadings]);
 
   const items = useMemo(() => {
     if (!editor || !slash) return [];

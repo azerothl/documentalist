@@ -599,7 +599,7 @@ export function PortalView({
                     </CopyButton>
                   ) : null}
                 </div>
-                <h1 className="page-title">{title}</h1>
+                <h1 id="document-title" className="page-title">{title}</h1>
                 {isBlog && current.date ? (
                   <p className="page-meta">
                     <time dateTime={current.date}>

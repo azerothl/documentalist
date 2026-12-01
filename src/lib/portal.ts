@@ -1,5 +1,6 @@
 import type { Space, Variable, TipTapNode } from "./types";
 import { applyVariables } from "./tiptap-text";
+import { githubDocumentLinks } from "./github-document-links";
 export function publicPortalData(
   space: Space,
   variables: Variable[],
@@ -18,7 +19,7 @@ export function publicPortalData(
       ...(node.content ? { content: node.content.map(publicNode) } : {}),
     };
   }
-  const documents = candidates
+  const visible = candidates
     .filter((d) => {
       let parent = d.parentId;
       const seen = new Set<string>();
@@ -33,14 +34,18 @@ export function publicPortalData(
     })
     .map((d) => ({
       ...d,
-      title: applyVariables(d.title, values),
-      seoTitle: d.seoTitle ? applyVariables(d.seoTitle, values) : null,
-      seoDescription: d.seoDescription
-        ? applyVariables(d.seoDescription, values)
-        : null,
-      content: { ...d.content, content: d.content.content?.map(publicNode) },
       parentId: candidates.some((p) => p.id === d.parentId) ? d.parentId : null,
     }));
+  const linkContent = githubDocumentLinks(space, visible);
+  const documents = visible.map((d) => ({
+    ...d,
+    title: applyVariables(d.title, values),
+    seoTitle: d.seoTitle ? applyVariables(d.seoTitle, values) : null,
+    seoDescription: d.seoDescription
+      ? applyVariables(d.seoDescription, values)
+      : null,
+    content: { ...d.content, content: linkContent(d).content?.map(publicNode) },
+  }));
   return {
     space: {
       id: space.id,

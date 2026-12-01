@@ -11,6 +11,10 @@ Documentalist organise des documents en espaces et permet de publier des portail
 
 Préparer des racines distinctes contenant du Markdown. Le dossier docs alimente Reference. Learn et Blog sont facultatifs. SUMMARY.md fixe l’ordre par liens dans une racine, tandis que les dates ordonnent les notes de Blog. Configurer le dépôt et la branche dans l’interface avant de lancer l’import.
 
+## Navigation entre documents importés
+
+Les liens relatifs et les URL GitHub vers la branche importée ouvrent la page correspondante dans Documentalist, y compris entre Reference, Learn et Blog. Si la destination est absente dans la langue ou dans la publication consultée, le lien pointe vers GitHub. Utiliser des ancres de titres pour viser un passage d’une page importée.
+
 ## Sources
 
 - [API de documentation publique](./api-documentation-publique.md)
