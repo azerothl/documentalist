@@ -1337,6 +1337,7 @@ export async function importRepositoryFiles(
     const parts: ImportPart[] = input.parts ?? [
       { section: "reference", root: referenceRoot, files: github.files },
     ];
+    const completeImport = parts.every((part) => part.complete !== false);
     const incomingPaths = new Set(
       parts.flatMap((part) => part.files.map((file) => file.path)),
     );
@@ -1604,7 +1605,7 @@ export async function importRepositoryFiles(
 
       // Keep pages moving to another tab and avoid pruning incomplete fetches.
       const pathPrefix = rootPrefix ? `${rootPrefix}/` : "";
-      if (part.complete !== false) {
+      if (completeImport) {
         data.documents = data.documents.filter((d) => {
           if (d.spaceId !== space.id || d.locale !== locale) return true;
           if (d.kind !== "page" || !d.sourcePath) return true;
