@@ -1,7 +1,7 @@
-import { common, createLowlight } from "lowlight";
+import { all, common, createLowlight } from "lowlight";
 import type { TipTapDoc, TipTapNode } from "./types";
 
-const lowlight = createLowlight(common);
+const lowlight = createLowlight({ ...common, powershell: all.powershell });
 const maxBlockLength = 8_000;
 const maxPageLength = 32_000;
 
