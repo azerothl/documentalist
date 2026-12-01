@@ -13,4 +13,5 @@ Préparer des racines distinctes contenant du Markdown. Le dossier docs alimente
 
 ## Sources
 
+- [API de documentation publique](./api-documentation-publique.md)
 - [README de Documentalist](https://github.com/azerothl/documentalist/blob/main/README.md)

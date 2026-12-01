@@ -168,10 +168,99 @@ test("Parcours HTTP avec données isolées", { timeout: 180_000 }, async (t) => 
         ["/p/product-docs/reference/getting-started/core-concepts?lang=fr", "Concepts"],
         ["/p/product-docs/learn/connect-an-agent?lang=en", "Connect an external agent"],
         ["/p/product-docs/learn/connect-an-agent?lang=fr", "Connecter un agent externe"],
+        ["/p/product-docs/learn/embed-public-docs?lang=en", "Embed public documentation"],
+        ["/p/product-docs/learn/embed-public-docs?lang=fr", "Intégrer une documentation publique"],
+        ["/p/product-docs/reference/public-docs-api?lang=en", "Public documentation API"],
+        ["/p/product-docs/reference/public-docs-api?lang=fr", "API de documentation publique"],
       ]) {
         const response = await request(url, "GET", undefined, "");
         assert.equal(response.status, 200, url);
         assert.ok((await response.text()).includes(title), url);
+      }
+    });
+    await t.test("API publique v1 : instantané, recherche, CORS et retrait de l'accès", async () => {
+      const presentation = await request("/presentation", "GET", undefined, "");
+      assert.equal(presentation.status, 200);
+      const html = await presentation.text();
+      assert.match(html, /Démo du widget/);
+      assert.match(html, /<documentalist-docs space="product-docs"/);
+      for (const [asset, mime] of [["widget.js", "javascript"], ["widget.css", "text/css"]]) {
+        const response = await request(`/embed/v1/${asset}`, "GET", undefined, "");
+        assert.equal(response.status, 200);
+        assert.ok(response.headers.get("content-type")?.includes(mime));
+        assert.ok((await response.text()).length > 0);
+      }
+      const { space } = await json("/api/spaces", "POST", {
+        name: "Portail pour le widget",
+      });
+      await json(`/api/spaces/${space.id}`, "PATCH", { defaultLocale: "fr" });
+      const url = `/api/public/v1/spaces/${space.slug}`;
+      const external = (path: string) => fetch(origin + path, {
+        headers: { Origin: "https://site.example" },
+      });
+      const content = (text: string) => ({
+        type: "doc",
+        content: [{ type: "paragraph", content: [{ type: "text", text }] }],
+      });
+      assert.equal((await external(url)).status, 404);
+      const create = async (title: string, attrs = {}) =>
+        (await json("/api/documents", "POST", {
+          spaceId: space.id, locale: "fr", title, ...attrs,
+        })).document;
+      const category = await create("Guides", { kind: "category", section: "learn" });
+      const page = await create("Installation", {
+        parentId: category.id, section: "learn", content: content("MARQUEUR_PUBLIC"),
+      });
+      const hidden = await create("Catégorie masquée", { kind: "category" });
+      await json(`/api/documents/${hidden.id}`, "PATCH", { hidden: true });
+      const hiddenChild = await create("Enfant interne", {
+        parentId: hidden.id, content: content("MARQUEUR_CACHE"),
+      });
+      await json(`/api/spaces/${space.id}/publish`, "POST", { accessMode: "public" });
+      await json(`/api/documents/${page.id}`, "PATCH", { content: content("MARQUEUR_BROUILLON") });
+
+      const response = await external(url);
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get("access-control-allow-origin"), "*");
+      assert.match(response.headers.get("cache-control") ?? "", /no-store/);
+      const { space: publication, pages } = await response.json();
+      assert.equal(publication.locale, "fr");
+      assert.equal(publication.url, `${origin}/p/${space.slug}?lang=fr`);
+      assert.deepEqual(pages.map((doc: { id: string }) => doc.id), [category.id, page.id]);
+      assert.equal(pages[1].parentId, category.id);
+      assert.equal(pages[1].path, "learn/guides/installation");
+      const pageUrl = `${url}/${pages[1].path}?lang=fr`;
+      const read = await external(pageUrl);
+      assert.equal(read.status, 200);
+      const { page: published } = await read.json();
+      assert.equal(published.markdown.trim(), "MARQUEUR_PUBLIC");
+      assert.match(JSON.stringify(published.content), /MARQUEUR_PUBLIC/);
+      for (const [q, ids] of [
+        ["MARQUEUR_PUBLIC", [page.id]],
+        ["MARQUEUR_CACHE", []],
+        ["MARQUEUR_BROUILLON", []],
+      ] as const) {
+        const search = await external(`${url}?q=${q}`);
+        assert.equal(search.status, 200);
+        const { results } = await search.json();
+        assert.deepEqual(results.map((result: { id: string }) => result.id), ids);
+      }
+      assert.equal((await external(`${url}?lang=xx`)).status, 404);
+      assert.equal((await external(`${url}?q=`)).status, 400);
+      assert.equal((await external(`${url}/reference/${hidden.slug}/${hiddenChild.slug}`)).status, 404);
+      const preflight = await fetch(origin + url, {
+        method: "OPTIONS",
+        headers: {
+          Origin: "https://site.example",
+          "Access-Control-Request-Method": "GET",
+        },
+      });
+      assert.equal(preflight.status, 204);
+      assert.equal(preflight.headers.get("access-control-allow-origin"), "*");
+      await json(`/api/spaces/${space.id}/publish`, "POST", { accessMode: "password", accessPassword: "widget-private-code" });
+      for (const path of [url, pageUrl, `${url}?q=MARQUEUR_BROUILLON`]) {
+        assert.equal((await external(path)).status, 404);
+        assert.equal((await request(path)).status, 404);
       }
     });
     let spaceId = "";

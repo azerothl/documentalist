@@ -27,6 +27,7 @@ test("guide bilingue : anciens liens, sections et parcours Learn publiables", ()
       locale === "en" ? "doc_concepts" : "doc_concepts_fr",
     );
     assert.ok(findByPath(reference, ["mcp"]));
+    assert.ok(findByPath(reference, ["public-docs-api"]));
     assert.ok(findByPath(reference, ["troubleshooting"]));
     const learn = docs.filter((d) => d.section === "learn");
     for (const slug of [
@@ -43,6 +44,7 @@ test("guide bilingue : anciens liens, sections et parcours Learn publiables", ()
       "languages-and-versions",
       "use-ai",
       "connect-an-agent",
+      "embed-public-docs",
       "read-and-navigate",
       "back-up-and-restore",
       "operate-the-platform",

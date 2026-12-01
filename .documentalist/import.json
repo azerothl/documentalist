@@ -4,5 +4,6 @@
   "path": "docs/documentalist/reference",
   "format": "auto",
   "locale": "fr",
-  "learnPath": "docs/documentalist/learn"
+  "learnPath": "docs/documentalist/learn",
+  "blogPath": "docs/documentalist/blog"
 }

@@ -34,6 +34,7 @@ Ce mécanisme concerne le guide intégré seulement : il ne publie pas les nouve
 | Imports et limites | src/lib/github.ts, src/lib/remote-imports.ts, src/lib/integrations.ts |
 | Contexte IA envoyé | src/app/api/ai/route.ts, src/lib/ai-context.ts, src/lib/ai-excerpts.ts, src/lib/llm.ts |
 | MCP | src/app/mcp/route.ts, src/lib/mcp-access.ts, src/lib/mcp-server.ts, src/components/McpConnections.tsx |
+| API publique, widget et présentation | src/app/api/public/v1/spaces/, public/embed/v1/, src/app/presentation/ |
 | Sauvegardes et révisions | src/lib/database.ts, src/lib/store.ts, src/app/api/admin/backup/route.ts |
 | Hébergement | .env.example, compose.yaml, .github/workflows/, scripts de production |
 
