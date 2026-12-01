@@ -1,0 +1,28 @@
+name: Regenerate Documentalist screenshots
+
+on:
+  push:
+    branches: [check/widget-code-screens]
+
+permissions:
+  contents: read
+
+jobs:
+  screenshots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 668699953c57f5ebcd9a6081ea131759ff37fb3d
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright install chromium
+      - run: npx playwright install-deps chromium
+        continue-on-error: true
+      - run: npm run docs:screenshots
