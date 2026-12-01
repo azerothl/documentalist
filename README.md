@@ -221,6 +221,8 @@ Ajoutez ce composant Web à la page de votre site. Remplacez le domaine et le sl
 
 Le script se charge une fois par page. `lang` est facultatif et utilise la langue par défaut de l’espace. `page` est facultatif et accepte le chemin après `/p/{slug}/`, onglet compris. Sans `page`, le widget ouvre la première page disponible. Il hérite de la police et de la couleur du site. Les variables CSS `--documentalist-accent`, `--documentalist-background` et `--documentalist-radius` permettent de l’adapter. Si votre site définit une politique CSP, autorisez le domaine de Documentalist dans `script-src`, `style-src` et `connect-src`. Autorisez aussi dans `img-src` les domaines des images que vous souhaitez afficher.
 
+Les blocs de code affichent la coloration de leur langage quand il est renseigné et pris en charge. Le widget conserve un affichage en texte simple pour les autres blocs.
+
 ### API HTTP v1
 
 Utilisez `GET` depuis le navigateur ou un serveur. Dans les chemins ci-dessous, `{base}` désigne `/api/public/v1/spaces/{slug}`.
@@ -241,6 +243,8 @@ if (!response.ok) throw new Error(`Documentalist HTTP ${response.status}`);
 const { page } = await response.json();
 console.log(page.markdown);
 ```
+
+Sur une URL de page, `highlight=code` ajoute `page.codeHighlights` sans modifier `content` ni `markdown`. Les clés suivent les indices des blocs TipTap en partant de zéro (par exemple `2.0`). Chaque valeur est une liste de paires `[texte, classes]`. La coloration est limitée à 8 000 caractères par bloc et 32 000 par page.
 
 L’API est anonyme, en lecture seule et accessible depuis d’autres origines via CORS. Elle renvoie `404` pour les espaces protégés ou non publiés, les langues inconnues et les pages absentes ou masquées. Les brouillons et les descendants de pages masquées sont exclus. Un changement de visibilité est vérifié à chaque requête.
 

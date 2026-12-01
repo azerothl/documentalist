@@ -4,6 +4,7 @@ import { SECTION_IDS, isSection, sectionDocuments } from "@/lib/sections";
 import { isValidSlug } from "@/lib/slug";
 import { buildTree, flattenTree, documentPath, findByPath } from "@/lib/tree";
 import { tipTapToMarkdown } from "@/lib/markdown";
+import { highlightPublishedCode } from "@/lib/code-highlights";
 import { searchExcerpt } from "@/lib/reading";
 import { extractText } from "@/lib/tiptap-text";
 import { docSection, type DocumentRecord } from "@/lib/types";
@@ -111,6 +112,9 @@ export async function GET(
         ...pageMetadata(doc, slugs),
         markdown: tipTapToMarkdown(doc.content),
         content: doc.content,
+        ...(requestUrl.searchParams.get("highlight") === "code"
+          ? { codeHighlights: highlightPublishedCode(doc.content) }
+          : {}),
       },
     });
   }

@@ -75,6 +75,36 @@ article img {
 }
 article pre {
   overflow: auto;
+  padding: 0.8rem 1rem;
+  border-radius: 0.4rem;
+  background: #182332;
+  color: #edf2f8;
+  font-size: 0.9em;
+  line-height: 1.55;
+}
+article pre code {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+article pre :is(.hljs-comment, .hljs-quote) {
+  color: #a9bacd;
+}
+article pre :is(.hljs-keyword, .hljs-selector-tag, .hljs-meta) {
+  color: #eabcf7;
+}
+article pre :is(.hljs-string, .hljs-regexp, .hljs-addition) {
+  color: #a8e6bf;
+}
+article pre :is(.hljs-number, .hljs-literal, .hljs-symbol) {
+  color: #ffd28b;
+}
+article pre :is(.hljs-title, .hljs-type, .hljs-built_in, .hljs-tag, .hljs-name, .hljs-section) {
+  color: #9bd8ff;
+}
+article pre :is(.hljs-attr, .hljs-attribute, .hljs-property, .hljs-variable) {
+  color: #a5e5e9;
+}
+article pre .hljs-deletion {
+  color: #ffb6b0;
 }
 article table {
   border-collapse: collapse;

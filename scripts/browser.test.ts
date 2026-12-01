@@ -141,6 +141,15 @@ test(
             await widget.getByRole("heading", { name: "Commencer le parcours", exact: true }).waitFor({ timeout: 10000 });
             await widget.getByRole("combobox").selectOption("learn/embed-public-docs");
             await widget.getByRole("heading", { name: "Intégrer une documentation publique", exact: true }).waitFor();
+            const sample = widget.locator("pre code").first();
+            const tag = sample.locator(".hljs-tag").first();
+            await tag.waitFor();
+            assert.ok((await sample.textContent())?.startsWith('<script src="https://docs.example.com/embed/v1/widget.js" defer></script>'));
+            assert.equal(await sample.locator("script").count(), 0);
+            assert.notEqual(
+              await tag.evaluate((span) => getComputedStyle(span).color),
+              await sample.evaluate((code) => getComputedStyle(code).color),
+            );
             await widget.getByRole("searchbox").fill("API de documentation publique");
             await widget.getByRole("button", { name: "Rechercher", exact: true }).click();
             await widget.getByRole("button", { name: "API de documentation publique", exact: true }).click();
