@@ -166,6 +166,10 @@ Une invitation d’équipe permet l’accès à `/app` et éventuellement aux br
 
 Pour les liens magiques : choisir le mode dans Paramètres, enregistrer, utiliser « Inviter et envoyer le lien » pour au moins une adresse, puis confirmer ce mode dans Publier. Une invitation peut avoir un dernier jour d’accès facultatif, en UTC : l’accès prend fin à 00:00 UTC le lendemain. Cette échéance est propre à l’adresse et à l’espace ; elle s’applique aux liens existants, aux nouvelles demandes et aux sessions déjà ouvertes. La liste des invitations permet de modifier ou retirer la date. Les invitations existantes n’ont pas de date de fin tant qu’une personne n’en ajoute pas. « Retirer l’accès » révoque immédiatement les liens et sessions de cette adresse pour ce portail. Ces restrictions ne révoquent pas un compte d’équipe ou une clé MCP distincts. Désactiver un compte d’équipe bloque son authentification et ses connexions MCP. Conserver au moins un administrateur actif dont le mot de passe est défini.
 
+### Liens dans les documents GitHub
+
+Dans un espace lié à GitHub, les liens relatifs et les liens GitHub vers la branche importée ouvrent la page Documentalist correspondante, y compris entre Reference, Learn et Blog. Les ancres de titres reconnues sont conservées. La destination doit être disponible dans la même langue et, sur le portail, dans la publication consultée. Les liens vers des fichiers non importés pointent vers GitHub. Ce routage s’applique aux imports et publications existants, sans modifier le Markdown source.
+
 ## Documentation intégrée et parcours Learn
 
 ### Skill pour les agents

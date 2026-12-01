@@ -31,7 +31,7 @@ export function isGitHubImportedDocument(
     .filter((root): root is string => Boolean(root))
     .map(normalizeRepositoryPath);
   return (
-    roots.length === 0 ||
+    !source.path || roots.length === 0 ||
     roots.some(
       (root) => documentPath === root || documentPath.startsWith(`${root}/`),
     )

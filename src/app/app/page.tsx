@@ -5,6 +5,7 @@ import { notFound, redirect } from "next/navigation";
 import { canAccessSpace, requireUser } from "@/lib/auth";
 import { PortalView } from "@/components/PortalView";
 import { isSection } from "@/lib/sections";
+import { githubDocumentLinks } from "@/lib/github-document-links";
 
 export const dynamic = "force-dynamic";
 
@@ -46,13 +47,22 @@ export default async function AppPage({
     requestedDocument?.locale === locale ? requestedDocument : undefined;
   if (user.role === "viewer") {
     const { id, name, slug, accentColor, locales } = payload.space;
+    const linkContent = githubDocumentLinks(
+      payload.space,
+      payload.documents,
+      "viewer",
+    );
+    const documents = payload.documents.map((doc) => ({
+      ...doc,
+      content: linkContent(doc),
+    }));
     return (
       <PortalView
         key={`${id}:${locale}:${selected?.id ?? ""}`}
         internal
         account={{ name: user.name, role: user.role }}
         space={{ id, name, slug, accentColor, locales }}
-        documents={payload.documents}
+        documents={documents}
         variables={payload.variables}
         availableSpaces={spaces.map((s) => ({ id: s.id, name: s.name }))}
         versionSpaces={spaces

@@ -7,6 +7,7 @@ import { formatDistanceToNow } from "date-fns";
 import { fr } from "date-fns/locale";
 import { BrandLogo } from "@/components/BrandLogo";
 import { DocEditor } from "@/components/DocEditor";
+import { githubDocumentLinks } from "@/lib/github-document-links";
 import { DocTree } from "@/components/DocTree";
 import { GitHubImportModal } from "@/components/GitHubImportModal";
 import { IntegrationsPanel } from "@/components/IntegrationsPanel";
@@ -195,6 +196,7 @@ export function WorkspaceApp({
 
   function selectDocument(id: string) {
     const url = new URL(window.location.href);
+    if (url.searchParams.get("doc") !== id) url.hash = "";
     url.search = new URLSearchParams({
       space: payload.space.id,
       doc: id,
@@ -216,6 +218,7 @@ export function WorkspaceApp({
 
   useEffect(() => {
     const url = new URL(window.location.href);
+    if (url.searchParams.get("doc") !== activeId) url.hash = "";
     url.search = new URLSearchParams({
       space: payload.space.id,
       ...(activeId ? { doc: activeId } : {}),
@@ -1042,8 +1045,15 @@ export function WorkspaceApp({
     void persistContent(active.id, content);
   }
 
-  const editorContent =
-    active && preview ? substituteDoc(active.content, varMap) : active?.content;
+  const linkContent = useMemo(
+    () => githubDocumentLinks(payload.space, localeDocs, "editor"),
+    [payload.space, localeDocs],
+  );
+  const editorContent = useMemo(() => {
+    if (!active) return undefined;
+    const content = preview ? substituteDoc(active.content, varMap) : active.content;
+    return githubReadOnly ? linkContent(active, content) : content;
+  }, [active, preview, varMap, githubReadOnly, linkContent]);
 
   const saveLabel =
     saveState === "saving"
@@ -1712,6 +1722,7 @@ export function WorkspaceApp({
                     content={editorContent}
                     editable={!preview && !readingMode && !githubReadOnly}
                     showToolbar={!preview && !readingMode && !githubReadOnly}
+                    linkImportedHeadings={githubReadOnly}
                     onChange={onEditorChange}
                     locale={locale}
                   />
