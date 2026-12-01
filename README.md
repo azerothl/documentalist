@@ -48,7 +48,7 @@ Ouvrir [le compte initial](http://localhost:3000/setup). Le code d’installatio
 
 Pour les réglages d’hébergement, partir de [.env.example](.env.example). `DOCUMENTALIST_URL` doit correspondre à l’URL réellement ouverte par les utilisateurs. En production, utiliser HTTPS ; pour un serveur de production **local sur HTTP**, définir explicitement `DOCUMENTALIST_COOKIE_SECURE=false`.
 
-Les invitations de comptes et les liens magiques nécessitent un relais SMTP. Définir `DOCUMENTALIST_SMTP_URL` et `DOCUMENTALIST_EMAIL_FROM` dans l’environnement du serveur (par exemple dans `/etc/documentalist/production.env` sur la Dedibox). Utiliser `smtps://...:465` ou `smtp://...:587` ; encoder les caractères réservés du nom d’utilisateur et du mot de passe dans l’URL. Les invitations de compte expirent après 24 heures, les liens de réinitialisation après 1 heure, les liens magiques après 24 heures et les sessions de lecture après 8 heures. Les mots de passe d’équipe contiennent 12 à 256 caractères. OIDC/SSO n’est pas encore inclus. Recréer le conteneur après une modification de son environnement.
+Les invitations de comptes et les liens magiques nécessitent un relais SMTP. Définir `DOCUMENTALIST_SMTP_URL` et `DOCUMENTALIST_EMAIL_FROM` dans l’environnement du serveur (par exemple dans `/etc/documentalist/production.env`). Utiliser `smtps://...:465` ou `smtp://...:587` ; encoder les caractères réservés du nom d’utilisateur et du mot de passe dans l’URL. Les invitations de compte expirent après 24 heures, les liens de réinitialisation après 1 heure, les liens magiques après 24 heures et les sessions de lecture après 8 heures. Les mots de passe d’équipe contiennent 12 à 256 caractères. OIDC/SSO n’est pas encore inclus. Recréer le conteneur après une modification de son environnement.
 
 ```sh
 npm run build
@@ -288,11 +288,10 @@ Depuis `/team`, un administrateur peut télécharger une sauvegarde complète. P
 npm run data:backup
 ```
 
-Cette commande demande le dépôt source et ses dépendances de développement, dont `tsx`, avec `DOCUMENTALIST_DATA_DIR` correspondant aux données à sauvegarder. L’image Docker de production n’embarque pas ce script. Dans le conteneur, utiliser le téléchargement depuis `/team`, ou l’API de sauvegarde native SQLite avec la commande suivante sur la Dedibox :
+Cette commande demande le dépôt source et ses dépendances de développement, dont `tsx`, avec `DOCUMENTALIST_DATA_DIR` correspondant aux données à sauvegarder. L’image Docker de production n’embarque pas ce script. Dans le conteneur, utiliser le téléchargement depuis `/team`, ou l’API de sauvegarde native SQLite avec la commande suivante depuis le dossier du dépôt sur le serveur :
 
 ```sh
-sudo docker compose --project-directory /home/azerothl/documentalist \
-  -f /home/azerothl/documentalist/compose.yaml exec -T documentalist \
+sudo docker compose exec -T documentalist \
   node -e 'const fs=require("node:fs"),p=require("node:path"),D=require("better-sqlite3");const root=process.env.DOCUMENTALIST_DATA_DIR;const folder=p.join(root,"backups");fs.mkdirSync(folder,{recursive:true,mode:0o700});fs.chmodSync(folder,0o700);const db=new D(p.join(root,"documentalist.sqlite"),{readonly:true});const file=p.join(folder,"documentalist-"+Date.now()+".sqlite");db.backup(file).then(()=>{fs.chmodSync(file,0o600);db.close();console.log(file)}).catch(()=>{fs.rmSync(file,{force:true});db.close();process.exitCode=1})'
 ```
 
