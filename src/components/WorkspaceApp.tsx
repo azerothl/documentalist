@@ -12,6 +12,7 @@ import { DocTree } from "@/components/DocTree";
 import { GitHubImportModal } from "@/components/GitHubImportModal";
 import { IntegrationsPanel } from "@/components/IntegrationsPanel";
 import { LlmSettingsFields } from "@/components/LlmSettingsFields";
+import { SpaceOptions } from "@/components/SpaceOptions";
 import { SpaceSyncPanel } from "@/components/SpaceSyncPanel";
 import { PortalAccessInvites } from "@/components/PortalAccessInvites";
 import { SidePanel } from "@/components/SidePanel";
@@ -1338,11 +1339,7 @@ export function WorkspaceApp({
               value={payload.space.id}
               onChange={(e) => void reloadSpace(e.target.value)}
             >
-              {payload.spaces.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
+              <SpaceOptions spaces={payload.spaces} />
             </select>
             <select
               aria-label="Version documentaire"
