@@ -254,6 +254,18 @@ test("import par onglet, synchronisation et déplacement", async (t) => {
       }, repo);
       const migrationSpaceId = first.space.id;
       const originals = (await store.listDocuments(migrationSpaceId)).filter((d) => d.kind === "page");
+      const partialMove = await store.importRepositoryFiles({
+        provider: "github", path: "docs", spaceId: migrationSpaceId,
+        parts: [
+          { section: "reference", root: "docs", files: [api] },
+          { section: "learn", root: "docs/learn", complete: false, files: [] },
+          { section: "blog", root: "docs/blog", files: [post] },
+        ],
+      }, repo);
+      assert.equal(partialMove.removed, 0);
+      assert.ok((await store.listDocuments(migrationSpaceId)).some((d) =>
+        d.sourcePath === guide.path && d.section === "reference",
+      ));
       const next = await store.importRepositoryFiles({
         provider: "github", path: "docs", spaceId: migrationSpaceId,
         parts: [
