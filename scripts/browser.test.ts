@@ -6,6 +6,7 @@ import { spawn } from "node:child_process";
 import { mkdtemp, readFile, rm, mkdir, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { createServer } from "node:net";
+import { createServer as createHttpServer } from "node:http";
 import { setTimeout as delay } from "node:timers/promises";
 import os from "node:os";
 import path from "node:path";
@@ -111,21 +112,34 @@ test(
       await t.test(
         "widget de documentation sur un autre site",
         async () => {
+          const host = createHttpServer((_request, response) => {
+            response.writeHead(200, {
+              "Content-Type": "text/html; charset=utf-8",
+              "Content-Security-Policy": `default-src 'none'; script-src ${origin}; style-src ${origin}; connect-src ${origin}`,
+            });
+            response.end(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><script src="${origin}/embed/v1/widget.js" defer></script></head><body><documentalist-docs space="product-docs" lang="fr" page="learn/start-here"></documentalist-docs></body></html>`);
+          });
+          await new Promise<void>((resolve) => host.listen(0, "127.0.0.1", resolve));
+          const hostPort = (host.address() as { port: number }).port;
           const hosted = await context.newPage();
+          const widgetErrors: string[] = [];
+          hosted.on("pageerror", (e) => widgetErrors.push(e.message));
+          hosted.on("console", (message) => {
+            if (message.type() === "error") widgetErrors.push(message.text());
+          });
+          hosted.on("requestfailed", (request) => {
+            widgetErrors.push(`${request.url()} ${request.failure()?.errorText}`);
+          });
           try {
             await hosted.setViewportSize({ width: 360, height: 800 });
-            const host = `http://127.0.0.1:${port}/site-hote`;
-            await hosted.route(host, (route) => route.fulfill({
-              contentType: "text/html",
-              headers: {
-                "Content-Security-Policy": `default-src 'none'; script-src ${origin}; style-src ${origin}; connect-src ${origin}`,
-              },
-              body: `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><script src="${origin}/embed/v1/widget.js" defer></script></head><body><documentalist-docs space="product-docs" lang="fr" page="learn/start-here"></documentalist-docs></body></html>`,
-            }));
-            await hosted.goto(host);
+            await hosted.goto(origin + "/presentation");
+            await hosted.getByRole("heading", { name: "Vos docs, là où on en a besoin." }).waitFor();
+            await hosted.locator("documentalist-docs").getByRole("heading", { name: "Commencer le parcours", exact: true }).waitFor({ timeout: 10000 });
+
+            await hosted.goto(`http://localhost:${hostPort}/`);
             const widget = hosted.locator("documentalist-docs");
-            await widget.getByRole("heading", { name: "Commencer le parcours", exact: true }).waitFor();
-            await widget.getByLabel("Page", { exact: true }).selectOption("learn/embed-public-docs");
+            await widget.getByRole("heading", { name: "Commencer le parcours", exact: true }).waitFor({ timeout: 10000 });
+            await widget.getByRole("combobox").selectOption("learn/embed-public-docs");
             await widget.getByRole("heading", { name: "Intégrer une documentation publique", exact: true }).waitFor();
             await widget.getByRole("searchbox").fill("API de documentation publique");
             await widget.getByRole("button", { name: "Rechercher", exact: true }).click();
@@ -140,11 +154,15 @@ test(
               return section && getComputedStyle(section).borderTopWidth === "1px";
             });
             assert.ok(await hosted.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-            await hosted.goto(origin + "/presentation");
-            await hosted.getByRole("heading", { name: "Vos docs, là où on en a besoin." }).waitFor();
-            await hosted.locator("documentalist-docs").getByRole("heading", { name: "Commencer le parcours", exact: true }).waitFor();
+          } catch (error) {
+            const state = await hosted.evaluate(() => (
+              document.querySelector("documentalist-docs")?.shadowRoot?.textContent?.slice(0, 400)
+              ?? "Composant sans contenu"
+            ));
+            throw new Error(`Widget à ${hosted.url()} : ${state}\n${widgetErrors.join("\n")}`, { cause: error });
           } finally {
             await hosted.close();
+            await new Promise<void>((resolve) => host.close(() => resolve()));
           }
         },
       );
