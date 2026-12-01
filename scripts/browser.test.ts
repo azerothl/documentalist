@@ -109,6 +109,46 @@ test(
         },
       );
       await t.test(
+        "widget de documentation sur un autre site",
+        async () => {
+          const hosted = await context.newPage();
+          try {
+            await hosted.setViewportSize({ width: 360, height: 800 });
+            const host = `http://127.0.0.1:${port}/site-hote`;
+            await hosted.route(host, (route) => route.fulfill({
+              contentType: "text/html",
+              headers: {
+                "Content-Security-Policy": `default-src 'none'; script-src ${origin}; style-src ${origin}; connect-src ${origin}`,
+              },
+              body: `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><script src="${origin}/embed/v1/widget.js" defer></script></head><body><documentalist-docs space="product-docs" lang="fr" page="learn/start-here"></documentalist-docs></body></html>`,
+            }));
+            await hosted.goto(host);
+            const widget = hosted.locator("documentalist-docs");
+            await widget.getByRole("heading", { name: "Commencer le parcours", exact: true }).waitFor();
+            await widget.getByLabel("Page", { exact: true }).selectOption("learn/embed-public-docs");
+            await widget.getByRole("heading", { name: "Intégrer une documentation publique", exact: true }).waitFor();
+            await widget.getByRole("searchbox").fill("API de documentation publique");
+            await widget.getByRole("button", { name: "Rechercher", exact: true }).click();
+            await widget.getByRole("button", { name: "API de documentation publique", exact: true }).click();
+            await widget.getByRole("heading", { name: "API de documentation publique", exact: true }).waitFor();
+            assert.equal(
+              await widget.getByRole("link", { name: "Ouvrir le portail" }).getAttribute("href"),
+              origin + "/p/product-docs/reference/public-docs-api?lang=fr",
+            );
+            await hosted.waitForFunction(() => {
+              const section = document.querySelector("documentalist-docs")?.shadowRoot?.querySelector("section");
+              return section && getComputedStyle(section).borderTopWidth === "1px";
+            });
+            assert.ok(await hosted.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+            await hosted.goto(origin + "/presentation");
+            await hosted.getByRole("heading", { name: "Vos docs, là où on en a besoin." }).waitFor();
+            await hosted.locator("documentalist-docs").getByRole("heading", { name: "Commencer le parcours", exact: true }).waitFor();
+          } finally {
+            await hosted.close();
+          }
+        },
+      );
+      await t.test(
         "contexte documentaire et compte sur une seule ligne",
         async () => {
           for (const width of [1440, 1230]) {

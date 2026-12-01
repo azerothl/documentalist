@@ -47,6 +47,9 @@ export default async function HomePage() {
           <div className="site-nav-end">
             <ThemeToggle />
             <AppearanceSettings variant="icon" />
+            <Link href="/presentation" className="site-tab">
+              Présentation
+            </Link>
             <Link href="/app" className="site-tab hidden sm:inline-flex">
               Espace de rédaction
             </Link>
