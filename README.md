@@ -223,6 +223,8 @@ Le script se charge une fois par page. `lang` est facultatif et utilise la langu
 
 Les blocs de code affichent la coloration de leur langage quand il est renseigné et pris en charge. Le widget conserve un affichage en texte simple pour les autres blocs.
 
+Les liens vers une page publiée du même espace et de la langue affichée s’ouvrent dans le widget. Une ancre fait défiler le contenu jusqu’au titre visé. Les liens externes et le lien **Ouvrir le portail** mènent à leur destination habituelle.
+
 ### API HTTP v1
 
 Utilisez `GET` depuis le navigateur ou un serveur. Dans les chemins ci-dessous, `{base}` désigne `/api/public/v1/spaces/{slug}`.

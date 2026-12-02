@@ -136,9 +136,56 @@ test(
             await hosted.getByRole("heading", { name: "Vos docs, là où on en a besoin." }).waitFor();
             await hosted.locator("documentalist-docs").getByRole("heading", { name: "Commencer le parcours", exact: true }).waitFor({ timeout: 10000 });
 
-            await hosted.goto(`http://localhost:${hostPort}/`);
+            const hostUrl = `http://localhost:${hostPort}/`;
+            await hosted.route(
+              `${origin}/api/public/v1/spaces/product-docs/learn/start-here?**`,
+              async (route) => {
+                const response = await route.fetch();
+                const data = await response.json();
+                const links = [
+                  ["Lien vers la section", "#choisir-un-parcours"],
+                  [
+                    "Lien vers une autre page",
+                    `${origin}/p/product-docs/reference/public-docs-api?lang=fr#section-0`,
+                  ],
+                  ["Lien historique", "../public-docs-api?lang=fr"],
+                  ["Lien externe", `${hostUrl}externe`],
+                ];
+                data.page.content.content.push(
+                  ...links.map(([text, href]) => ({
+                    type: "paragraph",
+                    content: [{
+                      type: "text",
+                      text,
+                      marks: [{ type: "link", attrs: { href } }],
+                    }],
+                  })),
+                );
+                await route.fulfill({ response, json: data });
+              },
+            );
+            await hosted.goto(hostUrl);
             const widget = hosted.locator("documentalist-docs");
             await widget.getByRole("heading", { name: "Commencer le parcours", exact: true }).waitFor({ timeout: 10000 });
+            await widget.getByRole("link", { name: "Lien vers la section" }).press("Enter");
+            const firstSection = widget.locator("#section-0");
+            assert.ok(await firstSection.evaluate((el) => el.matches(":focus")));
+            assert.equal(hosted.url(), hostUrl);
+
+            await widget.getByRole("link", { name: "Lien vers une autre page" }).click();
+            await widget.getByRole("heading", { name: "API de documentation publique", exact: true }).waitFor();
+            assert.ok(await firstSection.evaluate((el) => el.matches(":focus")));
+            assert.equal(
+              await widget.getByRole("combobox").inputValue(),
+              "reference/public-docs-api",
+            );
+            assert.equal(hosted.url(), hostUrl);
+
+            await widget.getByRole("combobox").selectOption("learn/start-here");
+            await widget.getByRole("link", { name: "Lien historique" }).click();
+            await widget.getByRole("heading", { name: "API de documentation publique", exact: true }).waitFor();
+            assert.equal(hosted.url(), hostUrl);
+
             await widget.getByRole("combobox").selectOption("learn/embed-public-docs");
             await widget.getByRole("heading", { name: "Intégrer une documentation publique", exact: true }).waitFor();
             const sample = widget.locator("pre code").first();
@@ -163,6 +210,9 @@ test(
               return section && getComputedStyle(section).borderTopWidth === "1px";
             });
             assert.ok(await hosted.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+            await widget.getByRole("combobox").selectOption("learn/start-here");
+            await widget.getByRole("link", { name: "Lien externe" }).click();
+            await hosted.waitForURL(`${hostUrl}externe`);
           } catch (error) {
             const state = await hosted.evaluate(() => (
               document.querySelector("documentalist-docs")?.shadowRoot?.textContent?.slice(0, 400)
