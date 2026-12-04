@@ -160,12 +160,12 @@
     return locale.toLowerCase().split("-")[0] === "en" ? "en" : "fr";
   }
 
-  function headingTargets(article, title, repeatedTitle) {
-    const targets = new Map([["document-title", title]]);
+  function headingTargets(article, title, repeatedTitle, portalRepeatedTitle) {
+    const targets = new Map();
     const slugs = new Set();
     const headings = [...article.querySelectorAll("h3, h4, h5, h6")];
     if (repeatedTitle) headings.unshift(title);
-    for (const [index, heading] of headings.entries()) {
+    for (const heading of headings) {
       const slug = heading.textContent
         .trim()
         .toLowerCase()
@@ -176,15 +176,18 @@
         anchor = `${slug}-${suffix}`;
       slugs.add(anchor);
       if (anchor) targets.set(anchor, heading);
-      if (heading !== title) {
-        // Portal fragments number the headings after a repeated title.
-        heading.id = `section-${index - Number(repeatedTitle)}`;
-        heading.tabIndex = -1;
-      }
+      heading.tabIndex = -1;
     }
-    for (const heading of headings) {
-      if (heading.id) targets.set(heading.id, heading);
+    // A portal may omit its first content heading using the SEO title while
+    // this widget chooses whether to omit it using the display title.
+    const fragments = new Map([["document-title", title]]);
+    for (const [index, heading] of headings.entries()) {
+      if (portalRepeatedTitle && index === 0) continue;
+      const id = `section-${index - Number(portalRepeatedTitle)}`;
+      if (heading !== title) heading.id = id;
+      fragments.set(id, heading);
     }
+    for (const [id, heading] of fragments) targets.set(id, heading);
     return targets;
   }
 
@@ -351,7 +354,9 @@
               page.title.trim().toLowerCase();
           if (repeatedTitle) rendered.shift();
           article.replaceChildren(heading, ...rendered);
-          targets = headingTargets(article, heading, repeatedTitle);
+          targets = headingTargets(
+            article, heading, repeatedTitle, page.firstHeadingIsPortalTitle ?? repeatedTitle,
+          );
           activePath = path;
           select.value = path;
           portalLink.href = page.url;
