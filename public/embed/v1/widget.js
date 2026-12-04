@@ -160,6 +160,37 @@
     return locale.toLowerCase().split("-")[0] === "en" ? "en" : "fr";
   }
 
+  function headingTargets(article, title, repeatedTitle, portalRepeatedTitle) {
+    const targets = new Map();
+    const slugs = new Set();
+    const headings = [...article.querySelectorAll("h3, h4, h5, h6")];
+    if (repeatedTitle) headings.unshift(title);
+    for (const heading of headings) {
+      const slug = heading.textContent
+        .trim()
+        .toLowerCase()
+        .replace(/[^\p{L}\p{M}\p{N}\s_-]/gu, "")
+        .replace(/ /g, "-");
+      let anchor = slug;
+      for (let suffix = 1; slugs.has(anchor); suffix++)
+        anchor = `${slug}-${suffix}`;
+      slugs.add(anchor);
+      if (anchor) targets.set(anchor, heading);
+      heading.tabIndex = -1;
+    }
+    // A portal may omit its first content heading using the SEO title while
+    // this widget chooses whether to omit it using the display title.
+    const fragments = new Map([["document-title", title]]);
+    for (const [index, heading] of headings.entries()) {
+      if (portalRepeatedTitle && index === 0) continue;
+      const id = `section-${index - Number(portalRepeatedTitle)}`;
+      if (heading !== title) heading.id = id;
+      fragments.set(id, heading);
+    }
+    for (const [id, heading] of fragments) targets.set(id, heading);
+    return targets;
+  }
+
   class DocumentalistDocs extends HTMLElement {
     connectedCallback() {
       const controller = new AbortController();
@@ -270,8 +301,23 @@
       shell.append(article);
 
       const entries = new Map(pages.map((page) => [page.path, page]));
+      const defaultPath =
+        pages.find((page) => page.kind === "page")?.path || select.value;
+      const portal = new URL(space.url);
+      let targets = new Map();
       let activePath = "";
-      const showPage = async (path, focus = false) => {
+      const focusPage = (hash) => {
+        let anchor = hash.slice(1);
+        try {
+          anchor = decodeURIComponent(anchor);
+        } catch {
+          // Keep the original fragment if it contains invalid escapes.
+        }
+        const target = targets.get(anchor) ?? article.querySelector("h2");
+        target?.focus({ preventScroll: true });
+        target?.scrollIntoView({ block: "start" });
+      };
+      const showPage = async (path, focus = false, hash = "") => {
         const entry = entries.get(path);
         this.pageRequest?.abort();
         if (!entry || entry.kind === "link") {
@@ -282,7 +328,7 @@
         if (path === activePath) {
           this.status.textContent = "";
           select.value = activePath;
-          if (focus) article.querySelector("h2")?.focus();
+          if (focus) focusPage(hash);
           return;
         }
         const controller = new AbortController();
@@ -295,31 +341,63 @@
           const { page } = await this.read(url, controller.signal);
           if (controller.signal.aborted) return;
           const heading = element("h2", page.title);
+          heading.id = "document-title";
           heading.tabIndex = -1;
           const blocks = page.content.content ?? [];
           const rendered = blocks.map((block, index) =>
             renderNode(block, page.url, page.codeHighlights, String(index)),
           );
-          if (
+          const repeatedTitle =
             blocks[0]?.type === "heading" &&
             Number(blocks[0].attrs?.level) === 1 &&
             rendered[0].textContent.trim().toLowerCase() ===
-              page.title.trim().toLowerCase()
-          ) {
-            rendered.shift();
-          }
+              page.title.trim().toLowerCase();
+          if (repeatedTitle) rendered.shift();
           article.replaceChildren(heading, ...rendered);
+          targets = headingTargets(
+            article, heading, repeatedTitle, page.firstHeadingIsPortalTitle ?? repeatedTitle,
+          );
           activePath = path;
           select.value = path;
           portalLink.href = page.url;
           this.status.textContent = "";
-          if (focus) heading.focus();
+          if (focus) focusPage(hash);
         } catch {
           if (controller.signal.aborted) return;
           select.value = activePath;
           this.status.textContent = this.t.pageError;
         }
       };
+      article.addEventListener("click", (event) => {
+        if (
+          event.defaultPrevented || event.button !== 0 || event.altKey ||
+          event.ctrlKey || event.metaKey || event.shiftKey
+        )
+          return;
+        const link =
+          event.target instanceof Element && event.target.closest("a[href]");
+        if (!link) return;
+        const url = new URL(link.href);
+        const lang = url.searchParams.get("lang");
+        if (
+          url.origin !== portal.origin ||
+          (lang !== null && lang !== space.locale)
+        )
+          return;
+
+        const pathname = url.pathname.replace(/\/$/, "");
+        let path = defaultPath;
+        if (pathname !== portal.pathname) {
+          if (!pathname.startsWith(`${portal.pathname}/`)) return;
+          path = pathname.slice(portal.pathname.length + 1);
+          const [section] = path.split("/");
+          if (!Object.hasOwn(sections, section)) path = `reference/${path}`;
+        }
+        const entry = entries.get(path);
+        if (!entry || entry.kind === "link") return;
+        event.preventDefault();
+        void showPage(path, true, url.hash);
+      });
       select.addEventListener("change", () => void showPage(select.value));
       input.addEventListener("input", () => {
         this.searchRequest?.abort();
@@ -360,10 +438,7 @@
             searchStatus.textContent = this.t.searchError;
         }
       });
-      const initialPage =
-        this.getAttribute("page") ||
-        pages.find((page) => page.kind === "page")?.path ||
-        select.value;
+      const initialPage = this.getAttribute("page") || defaultPath;
       if (initialPage) await showPage(initialPage);
       else this.status.textContent = this.t.empty;
     }

@@ -136,9 +136,117 @@ test(
             await hosted.getByRole("heading", { name: "Vos docs, là où on en a besoin." }).waitFor();
             await hosted.locator("documentalist-docs").getByRole("heading", { name: "Commencer le parcours", exact: true }).waitFor({ timeout: 10000 });
 
-            await hosted.goto(`http://localhost:${hostPort}/`);
+            const hostUrl = `http://localhost:${hostPort}/`;
+            const makeAnchorFixture = async (title: string, lead: string) => {
+              const created = await page.request.post(origin + "/api/documents", {
+                headers: { Origin: origin },
+                data: {
+                  spaceId: "spc_product",
+                  locale: "fr",
+                  section: "reference",
+                  title,
+                  content: {
+                    type: "doc",
+                    content: [lead, "Conditions d’installation"].map((text, index) => ({
+                      type: "heading",
+                      attrs: { level: index + 1 },
+                      content: [{ type: "text", text }],
+                    })),
+                  },
+                },
+              });
+              assert.ok(created.ok(), await created.text());
+              const { document } = await created.json();
+              const updated = await page.request.patch(
+                origin + "/api/documents/" + document.id,
+                { headers: { Origin: origin }, data: { seoTitle: title + " Acme" } },
+              );
+              assert.ok(updated.ok(), await updated.text());
+              return `reference/${document.slug}`;
+            };
+            const displayTitleFixture = await makeAnchorFixture("Installation témoin", "Installation témoin");
+            const seoTitleFixture = await makeAnchorFixture("Autre installation", "Autre installation Acme");
+            const publication = await page.request.post(origin + "/api/spaces/spc_product/publish", {
+              headers: { Origin: origin },
+              data: { accessMode: "public" },
+            });
+            assert.ok(publication.ok(), await publication.text());
+            const portalFor = (path: string) => `${origin}/p/product-docs/${path}?lang=fr`;
+            const portal = await context.newPage();
+            try {
+              await portal.goto(portalFor(displayTitleFixture));
+              assert.match(await portal.locator("#section-0").innerText(), /^Installation témoin/);
+              assert.match(await portal.locator("#section-1").innerText(), /^Conditions/);
+              await portal.goto(portalFor(seoTitleFixture));
+              assert.match(await portal.locator("#section-0").innerText(), /^Conditions/);
+            } finally {
+              await portal.close();
+            }
+            await hosted.route(
+              `${origin}/api/public/v1/spaces/product-docs/learn/start-here?**`,
+              async (route) => {
+                const response = await route.fetch();
+                const data = await response.json();
+                const links = [
+                  ["Lien vers la section", "#choisir-un-parcours"],
+                  [
+                    "Lien vers une autre page",
+                    `${origin}/p/product-docs/reference/public-docs-api?lang=fr#section-0`,
+                  ],
+                  ["Titre gardé par le portail", portalFor(displayTitleFixture) + "#section-0"],
+                  ["Section après le titre gardé", portalFor(displayTitleFixture) + "#section-1"],
+                  ["Section après le titre SEO omis", portalFor(seoTitleFixture) + "#section-0"],
+                  ["Lien historique", "../public-docs-api?lang=fr"],
+                  ["Lien externe", `${hostUrl}externe`],
+                ];
+                data.page.content.content.push(
+                  ...links.map(([text, href]) => ({
+                    type: "paragraph",
+                    content: [{
+                      type: "text",
+                      text,
+                      marks: [{ type: "link", attrs: { href } }],
+                    }],
+                  })),
+                );
+                await route.fulfill({ response, json: data });
+              },
+            );
+            await hosted.goto(hostUrl);
             const widget = hosted.locator("documentalist-docs");
             await widget.getByRole("heading", { name: "Commencer le parcours", exact: true }).waitFor({ timeout: 10000 });
+            await widget.getByRole("link", { name: "Lien vers la section" }).press("Enter");
+            const firstSection = widget.locator("#section-0");
+            assert.ok(await firstSection.evaluate((el) => el.matches(":focus")));
+            assert.equal(hosted.url(), hostUrl);
+
+            await widget.getByRole("link", { name: "Lien vers une autre page" }).click();
+            await widget.getByRole("heading", { name: "API de documentation publique", exact: true }).waitFor();
+            assert.ok(await firstSection.evaluate((el) => el.matches(":focus")));
+            assert.equal(
+              await widget.getByRole("combobox").inputValue(),
+              "reference/public-docs-api",
+            );
+            assert.equal(hosted.url(), hostUrl);
+
+            await widget.getByRole("combobox").selectOption("learn/start-here");
+            for (const [name, focusedSelector, focusedText] of [
+              ["Titre gardé par le portail", "#document-title", "Installation témoin"],
+              ["Section après le titre gardé", "#section-1", "Conditions d’installation"],
+              ["Section après le titre SEO omis", "#section-0", "Conditions d’installation"],
+            ]) {
+              await widget.getByRole("link", { name }).click();
+              const focused = widget.locator(`${focusedSelector}:focus`);
+              await focused.waitFor();
+              assert.equal(await focused.innerText(), focusedText);
+              assert.equal(hosted.url(), hostUrl);
+              await widget.getByRole("combobox").selectOption("learn/start-here");
+              await widget.getByRole("link", { name: "Lien historique" }).waitFor();
+            }
+            await widget.getByRole("link", { name: "Lien historique" }).click();
+            await widget.getByRole("heading", { name: "API de documentation publique", exact: true }).waitFor();
+            assert.equal(hosted.url(), hostUrl);
+
             await widget.getByRole("combobox").selectOption("learn/embed-public-docs");
             await widget.getByRole("heading", { name: "Intégrer une documentation publique", exact: true }).waitFor();
             const sample = widget.locator("pre code").first();
@@ -163,6 +271,9 @@ test(
               return section && getComputedStyle(section).borderTopWidth === "1px";
             });
             assert.ok(await hosted.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+            await widget.getByRole("combobox").selectOption("learn/start-here");
+            await widget.getByRole("link", { name: "Lien externe" }).click();
+            await hosted.waitForURL(`${hostUrl}externe`);
           } catch (error) {
             const state = await hosted.evaluate(() => (
               document.querySelector("documentalist-docs")?.shadowRoot?.textContent?.slice(0, 400)
